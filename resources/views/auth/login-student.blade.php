@@ -1,0 +1,15 @@
+@extends('layouts.login-template', [
+    'title' => 'Student',
+    'btnColorToken' => '--color-primary',
+    'btnColorOnToken' => '--color-on-primary',
+    'btnHoverDark' => '#154d94',
+    'btnHoverLight' => '#154d94',
+    'spinnerColorToken' => '--color-on-primary',
+    'idLabel' => 'Student ID',
+    'idPlaceholder' => 'e.g. 99RSD0001',
+    'idRegex' => '^\d{2}[A-Za-z]{3}\d{4}$',
+    'formatHint' => 'Format: 2 digits + 3 letters + 4 digits',
+    'formatError' => 'Enter 2 digits, 3 letters, then 4 digits (for example, 99RSD0001).',
+    'loginType' => 'student',
+    'roleSwitchHtml' => 'Staff? <a href="' . route('login.staff') . '">Staff Login</a>',
+])

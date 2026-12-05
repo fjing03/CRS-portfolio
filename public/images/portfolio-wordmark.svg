@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 318 72">
+  <title>Class Replacement System</title>
+  <!-- Colours match the primary and on-primary tokens in theme.css. -->
+  <rect width="318" height="72" rx="12" fill="#004D98"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="18" y="22" width="32" height="31" rx="4"/>
+    <path d="M18 31h32M26 18v8m16-8v8m-15 16 6 5 9-10"/>
+  </g>
+  <text x="64" y="44" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="18" font-weight="650">Class Replacement System</text>
+</svg>

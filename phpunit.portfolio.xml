@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit bootstrap="tests/Portfolio/bootstrap.php" colors="true" cacheResult="false">
+    <testsuites>
+        <testsuite name="Portfolio">
+            <directory>tests/Portfolio</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

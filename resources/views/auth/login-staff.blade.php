@@ -1,0 +1,15 @@
+@extends('layouts.login-template', [
+    'title' => 'Staff',
+    'btnColorToken' => '--color-primary',
+    'btnColorOnToken' => '--color-on-primary',
+    'btnHoverDark' => '#003d7a',
+    'btnHoverLight' => '#0066cc',
+    'spinnerColorToken' => '--color-on-primary',
+    'idLabel' => 'Staff ID',
+    'idPlaceholder' => 'e.g. 9001 or P9001',
+    'idRegex' => '^P?\d{4}$',
+    'formatHint' => '4 digits, optional "P" prefix',
+    'formatError' => 'Enter 4 digits, with or without an uppercase P.',
+    'loginType' => 'staff',
+    'roleSwitchHtml' => 'Student? <a href="' . route('login.student') . '">Student Login</a>',
+])
