@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/* SDD notifications-real-bridge: ONE new table — create-only, no existing
-   table/column/constraint touched. */
+/* Creates the notifications table. Create only: no existing table changes. */
 return new class extends Migration
 {
     public function up(): void

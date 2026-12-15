@@ -5,22 +5,17 @@ namespace App\Services;
 use JsonException;
 
 /**
- * The deterministic fingerprint of ONE scoped cleanup plan (SDD
- * cancelled-slot-reuse, design D9, spec S26/S28).
+ * A stable fingerprint of one cleanup plan.
  *
- * Law: the fingerprint covers EVERY scoped ownership fact of the inventory —
- * source session rows, cancellation evidence (audits + current exceptions),
- * exact slot rows (duplicates and out-of-range rows included, with their
- * versions and owners), active requests with their full junction membership
- * and anchor/span fallback facts, and every consulted audit row. It never
- * includes the current clock, wall time or any drifting fact — only stored,
- * re-readable database state, so a re-measure inside the apply transaction
- * can be compared byte-for-byte with the approved plan.
+ * It covers every ownership fact the plan reads: class rows, cancellation evidence,
+ * exact slot rows including duplicates and out-of-range rows with their versions
+ * and owners, active requests with their links and fallbacks, and every consulted
+ * audit row. It never covers the clock or anything that drifts, so re-measuring
+ * inside the apply transaction can be compared byte for byte with the approved
+ * plan.
  *
- * Canonical form: compact JSON with recursively sorted object keys and
- * list order preserved (every list in the inventory is sorted by
- * construction), SHA-256 over the UTF-8 bytes. Facts carry only scalars —
- * no floats, no Carbon objects — so encoding is stable across runs.
+ * The canonical form is compact JSON with sorted object keys and preserved list
+ * order, hashed with SHA-256. Facts are scalars only, so encoding is stable.
  */
 final class CancelledSlotCleanupFingerprint
 {

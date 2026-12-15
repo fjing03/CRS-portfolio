@@ -19,33 +19,26 @@ use Livewire\Attributes\Renderless;
 use RuntimeException;
 
 /**
- * Bridge between the client Cancel Class flow and the CancelClass action
- * (class-cancel-db-persist). One shared trait for every page surface that
- * can cancel or undo — MyTimetable, CohortTimetable, VenueTimetable and
- * ReplacementHome — called via `window.Livewire.first().call(...)` (the
- * submitBlocks precedent: renderless array responses, no HTTP route).
+ * Bridge between the page's Cancel Class buttons and the cancellation action.
+ * MyTimetable, CohortTimetable, VenueTimetable, and ReplacementHome all use it,
+ * so one implementation answers for every page.
  *
- * 2026-11-11 (SDD cancel-whole-day): the modal can now cancel a whole day, so
- * two more renderless methods live here — `myDayClasses()` (what the block and
- * its list print) and `cancelClassDay()` (the day as one decision). They live in
- * THIS trait so all four surfaces get them from one implementation, and so the
- * Cohort/Venue pages — which only carry one slice of the lecturer's day — can
- * still answer "my other classes that day".
+ * It also answers the whole-day modal: which classes the lecturer has that day,
+ * and how to cancel the selected ones as a single decision. The Cohort and Venue
+ * pages only carry part of the lecturer's day, which is why the lookup lives
+ * here.
  */
 trait CancelsClasses
 {
     /**
-     * Cancel the caller's own occurrence for one week. Ownership-scoped
-     * resolve: a fabricated id resolves to null. The server response is
-     * the truth.
+     * Cancel one of the caller's own occurrences for one week. A made-up ID
+     * resolves to nothing, so ownership is enforced here.
      *
-     * SDD approved-replacement-cancellation (D1): with a `$requestId`, the
-     * caller is cancelling an OWNED APPROVED replacement at its ACTUAL landing
-     * slot — `$weekNumber`/`$dayIndex` are the LANDING coordinates and
-     * `$sessionId` must be the request's SOURCE session. The batch's approved
-     * path is the only executor; a missing/stale/foreign/mismatched target
-     * refuses WITHOUT a normal fallback, and the server enforces the window
-     * there. Legacy normal single cancellation is byte-identically unchanged.
+     * With a request ID, the caller is cancelling their own approved replacement
+     * at its landing slot, so the week and day are the landing coordinates and
+     * the session must be the request's original class. The batch action performs
+     * that cancellation and refuses a stale or foreign target rather than falling
+     * back to a normal cancellation.
      *
      * @return array{ok: bool, exceptionId?: int, cancelled?: array<int, array<string, mixed>>, requestsClosed?: int, hint?: string}
      */
@@ -76,12 +69,10 @@ trait CancelsClasses
     }
 
     /**
-     * The approved branch of `cancelClass()` (SDD approved-replacement-cancellation,
-     * D1): resolve the exact OWNED APPROVED request for the shown LANDING
-     * coordinate, verify its SOURCE session, and hand it to the batch's
-     * approved path — the only executor. The batch re-validates every gate
-     * fresh under the locks (owner, state, semester, coordinate, proven claim,
-     * landing window/holiday/Sunday) and writes the receipt/audit.
+     * Cancel an approved replacement: resolve the caller's own approved request
+     * for the landing coordinate shown, check its original class, then hand it to
+     * the batch action. The batch re-checks ownership, state, semester,
+     * coordinates, the claim, and the landing date before writing.
      *
      * @return array{ok: bool, cancelled: array<int, array<string, mixed>>, requestsClosed: int, hint?: string}
      */
@@ -143,14 +134,11 @@ trait CancelsClasses
     }
 
     /**
-     * The caller's own classes on one date of one week — the whole-day block's
-     * source of truth (SDD cancel-whole-day, T3).
-     *
-     * The set is ownership-scoped, so a fabricated week/day can never widen it,
-     * and occurrences that already hold an exception (cancelled earlier, or moved
-     * by an approved replacement) are excluded — they are already off the
-     * timetable. The class the modal was opened for is INCLUDED; the modal drops
-     * it and treats the rest as "other".
+     * The caller's own classes on one date of one week, which the whole-day modal
+     * lists. Ownership scoping means a made-up week or day cannot widen the set,
+     * and occurrences that already have an exception are left out because they
+     * are no longer on the timetable. The class the modal was opened for is
+     * included so the caller can drop it from the list.
      *
      * @return array{ok: bool, date?: string, day?: string, classes: array<int, array<string, mixed>>, hint?: string}
      */
@@ -187,15 +175,13 @@ trait CancelsClasses
     }
 
     /**
-     * Cancel the caller's whole day as ONE decision (SDD cancel-whole-day, T3).
-     *
-     * The set is resolved HERE again — the client's list is display only, so a
-     * tampered page cannot widen what a tick cancels. The action owns every rule;
-     * this method only translates its refusal into the modal's hint.
+     * Cancel the caller's whole day as one decision. The set is resolved here
+     * again, because the page's list is only a display, and the action owns every
+     * rule. This method turns a refusal into the modal's message.
      *
      * @param  array<int, int|string>  $requestIds  the ticked make-up rows (request ids)
-     * @param  array<int, int|string>  $sessionIds  the classes to cancel: the opened one + the ticked rows
-     * @param  array<int, int|string>  $approvedRequestIds  the opened APPROVED replacement(s) landing on this day (request ids; SDD approved-replacement-cancellation D1 — the opened replacement contributes ONLY here, never to `$sessionIds`)
+     * @param  array<int, int|string>  $sessionIds  the classes to cancel: the opened one plus the ticked rows
+     * @param  array<int, int|string>  $approvedRequestIds  the opened approved replacement rows landing on this day
      * @return array{ok: bool, cancelled: array<int, array<string, mixed>>, requestsClosed: int, requestsWithdrawn: int, hint?: string}
      */
     #[Renderless]
@@ -225,19 +211,15 @@ trait CancelsClasses
 
         $classes = $this->dayClasses($semester, $weekNumber, $dayIndex);
 
-        /* 2026-11-11 (BUG, user report): the day read returns the WHOLE day, but
-           only the ticked rows may be cancelled — an unticked class must survive.
-           SDD approved-replacement-cancellation (D1): the submitted normal ids
-           are normalized, must resolve EXACTLY against the day's classes, and
-           an empty `$sessionIds` beside a non-empty request list means NO
-           normal classes — the old all-lists-empty shape keeps its
-           backward-compatible whole-day reading. */
+        /* The day read returns every class, but only ticked rows may be
+           cancelled, so an unticked class survives. Submitted class IDs must
+           match the day's classes exactly. An empty class list beside request IDs
+           means the caller only cancels replacements. */
         $sessionIds = array_values(array_unique(array_map('intval', $sessionIds)));
         $requestIds = array_values(array_unique(array_map('intval', $requestIds)));
         $approvedRequestIds = array_values(array_unique(array_map('intval', $approvedRequestIds)));
 
-        /* one request is never selected in two roles — a contradiction, never a
-           double close (SDD approved-replacement-cancellation D1) */
+        /* The same request cannot be cancelled and withdrawn at once. */
         if ($requestIds !== [] && $approvedRequestIds !== []
             && array_intersect($requestIds, $approvedRequestIds) !== []) {
             return ['ok' => false, 'cancelled' => [], 'requestsClosed' => 0, 'requestsWithdrawn' => 0,
@@ -286,12 +268,9 @@ trait CancelsClasses
                 'hint' => 'One of those requests is not yours to withdraw any more.'];
         }
 
-        /* SDD approved-replacement-cancellation (D1): the approved list carries
-           ONLY owned APPROVED replacements whose ACTUAL landing is the shown
-           day — the opened one plus, if ever, another request of the same day.
-           Their landing coordinates are derived from the validated mapper span,
-           never trusted from the page; the batch re-validates everything under
-           the locks. */
+        /* Accept only the caller's own approved replacements that land on this
+           day. Their landing coordinates come from the validated span, not from
+           the page, and the batch re-checks everything under the locks. */
         $approvedTargets = [];
         $mapper = new ReplacementRequestMapper;
 
@@ -316,10 +295,8 @@ trait CancelsClasses
             $approvedTargets[] = ['request_id' => $id, 'week' => (int) $span['week'], 'day' => (int) $span['day']];
         }
 
-        /* a pending withdrawal may never double as an occurrence closure: a
-           request attached to one of the selected classes is closed BY that
-           cancellation, so selecting it as a withdrawal too is contradictory
-           (never close twice — SDD approved-replacement-cancellation R2) */
+        /* A withdrawal may not also close an occurrence: cancelling the class
+           already closes its request. */
         if ($withdrawable !== [] && $classes !== []) {
             $attachedIds = ReplacementRequest::query()
                 ->whereIn('class_session_id', array_map(fn (array $c): int => (int) $c['sessionId'], $classes))
@@ -361,13 +338,11 @@ trait CancelsClasses
             $items[] = ['session' => $session, 'week' => $weekNumber];
         }
 
-        /* SDD cancelled-slot-reuse A07 — the day is ONE decision: the selected
-           class batch AND every ticked make-up withdrawal live in ONE outer
-           transaction, and the complete union (source sessions, requests,
-           original + landing cells) is locked through the shared helper BEFORE
-           the nested actions run, so they only reuse already-held locks. A
-           refused batch stops the withdrawals; a failed withdrawal rolls
-           EVERYTHING back, afterCommit notifications included. */
+        /* The day is one decision: the classes and the withdrawals run in one
+           transaction, and the whole union of sessions, requests, and slots is
+           locked before the nested actions run. A refused batch stops the
+           withdrawals, and a failed withdrawal rolls everything back, including
+           the queued notifications. */
         /** @var array<string, mixed>|null $result */
         $result = null;
         $withdrawn = 0;

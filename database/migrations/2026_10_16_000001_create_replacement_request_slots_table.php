@@ -6,13 +6,10 @@ use Illuminate\Database\Schema\Blueprint;
 return new class extends Migration
 {
     /**
-     * Full-block reservation (SDD full-block-reservation, design D0):
-     * the LIVE-reservation receipt — every reserved slot links its request.
-     * Rows are DELETED on release (cancel; future approval reuses the same
-     * release), so the UNIQUE keeps its meaning: a slot is live-linked by at
-     * most one request at a time (mirrors the per-slot partial unique at the
-     * request grain). The legacy `replacement_requests.replacement_time_slot_id`
-     * anchor column stays (anchor identity + backward compat).
+     * One row per reserved slot, linking a request to its live reservation. The
+     * rows are deleted on release, so the unique index keeps its meaning: a slot
+     * belongs to at most one request at a time. The anchor column on the request
+     * stays, for identity and older rows.
      */
     public function up(): void
     {

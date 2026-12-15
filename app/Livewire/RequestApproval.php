@@ -14,19 +14,13 @@ use Illuminate\Support\Carbon;
 use Livewire\Component;
 
 /**
- * Request Approval — 100% the frozen UI design (the D10 mock template is
- * REPLACED by this real component per `class_exists` — wire-backend
- * pattern). The DATA BRIDGE emits the mock's `MockData.approvalRequests`
- * row shape from REAL rows (SDD span-aware-approval-flow, design D5/D7):
+ * Request Approval: the approval queue.
  *
- *  - pending rows FCFS by `submitted_at` (FR 3.2) with the shared validity
- *    predicate (FR 3.4 — proposal item 8's one-source rule);
- *  - decided rows (approved/rejected; `completed` stays an honest empty —
- *    the out-of-scope leg) feed the summary cards + detail modal
- *    (`reviewedBy` = approver identity, `reviewedAt` = decided_at);
- *  - the decide surface: approve(reject) → ApproveRequest/RejectRequest REAL
- *    actions (two-phase + D7 release + audits + mails) — NO undo (frozen
- *    ruling), bulk = per-row sequential FCFS (Q1).
+ * Pending rows come first in submission order with the shared validity check.
+ * Decided rows fill the summary cards and the detail pop-up, with the deciding
+ * user and time. Approve and reject call the real actions, which release slots,
+ * write audits, and queue mail. There is no undo, and a bulk decision goes row by
+ * row in order.
  */
 final class RequestApproval extends Component
 {

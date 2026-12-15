@@ -1,16 +1,11 @@
-{{-- SDD notifications-real-bridge: the notifications island (TWO mounts of
-     ONE component; the top-level wrapper div is the Livewire root).
-     notif-unified-feed (the user's 2026-10-29 ruling): the panel shows the
-     RECIPIENT-WIDE feed on every page — no per-page category tabs.
-     island='bell'   → the bell BUTTON + the unread-TOTAL badge (the frozen
-                       button markup; toggleNotifPanel() stays global).
-     island='panel'  → the WHOLE #notifPanel inner content server-side (the
-                       head, the actions, the filter, the list, the caught-up
-                       swap) — the ONE unread total drives badge + pill +
-                       mark-all (updateNotifHeaderState's law). The .open
-                       shell class stays static OUTSIDE this island, so the
-                       open state survives the poll morph. The read path
-                       stays the durable POST (the rows are native anchors). --}}
+{{-- The notification island, mounted twice from one component. The panel shows
+     the recipient's whole feed on every page, without per-page tabs.
+     island='bell' renders the bell button and the unread count, and keeps the
+     global panel toggle.
+     island='panel' renders the panel body on the server: heading, actions,
+     filter, list, and the caught-up message, all driven by the same unread
+     count. The open class stays outside the island so polling keeps the panel
+     open. The read path posts to the server. --}}
 <div {{ $attributes->merge(['wire:poll.10s.visible' => true]) }}>
 @php
     $glyphs = [
@@ -38,9 +33,8 @@
     $absTime = function ($at): string {
         return (string) \App\Support\LocalTime::stamp($at, 'j M, g:i A');
     };
-    /* SDD notif-new-request-ux T4: the multiline tip's dynamic Requested-at
-       line — D8's abs with YEAR (`j M Y, g:i A`) + D9's lowercase verbose
-       relative, both recomputed per render (the abstime-precision pattern). */
+    /* The tooltip's Requested-at line: an absolute campus time with the year, and
+       a lowercase relative time, both recomputed on every render. */
     $tipAbs = function ($at): string {
         return (string) \App\Support\LocalTime::stamp($at, 'j M Y, g:i A');
     };

@@ -5,8 +5,7 @@ namespace App\Exceptions;
 use RuntimeException;
 
 /**
- * The dedicated contention exception (SDD cancelled-slot-reuse, design D4):
- * a CRS occurrence-write advisory lock could not be acquired WITHOUT BLOCKING.
+ * A write lock on a class occurrence could not be taken without blocking.
  * The lock namespace is fixed and the key is the SOURCE class-session id —
  * never the anchor slot id — so the submit-side session-level lock and the
  * cancellation/approval-side transaction-level lock interlock on the same key.

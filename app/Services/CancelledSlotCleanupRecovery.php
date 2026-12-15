@@ -8,29 +8,24 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * The TESTING-ONLY recovery rehearsal helper (SDD cancelled-slot-reuse,
- * design D9, spec S30) — NOT part of the CLI, never scheduled, never
- * invoked by any controller or render path, and hard-guarded: it refuses to
- * run against anything except `crs_portfolio_testing`.
+ * Rehearse restoring slots that a cleanup released. Not part of the command line,
+ * never scheduled, never called by a page, and it refuses to run against anything
+ * but the testing database.
  *
- * A pre-reuse recovery is a SEPARATELY APPROVED operation. This helper
- * implements its two checkable halves for rehearsal only:
+ * A real recovery is a separately approved operation. This helper only rehearses
+ * its two checkable halves:
  *
- *  · `check()` — verify EVERY receipt cell against its recorded post-state:
- *    still available, null owner, the EXACT recorded post-version, and no
- *    live claim on it (junction membership or the junction-less anchor/span
- *    fallback). Any drifted or reused cell makes the whole verdict
- *    `refused_no_partial_restore` — no partial restore is ever proposed;
- *  · `rehearse()` — inside one transaction, re-lock and re-check, then
- *    restore ONLY cells whose verdict is restorable: back to the receipt's
- *    recorded pre-owner with the CURRENT version incremented (monotonic —
- *    an old version is never restored). The cancellation exception, the
- *    maintenance audits and all history stay untouched: a recovery re-fills
- *    cells, it does not undo the class cancellation.
+ *  - `check()` compares every receipt cell with its recorded state: still
+ *    available, no owner, the exact recorded version, and no live claim. One
+ *    drifted or reused cell refuses the whole restore, because partial restores
+ *    are never proposed;
+ *  - `rehearse()` re-locks and re-checks inside one transaction, then restores
+ *    only the cells that pass, using the current version plus one. The
+ *    cancellation, the audits, and the history stay untouched: this refills
+ *    cells, it does not undo the cancellation.
  *
- * If any cell has drifted or been reused, this helper stops before writing
- * and reports the affected bookings — the real recovery decision belongs to
- * the operator.
+ * A drifted cell stops the run before any write and reports the affected
+ * bookings, so the decision stays with the operator.
  */
 final class CancelledSlotCleanupRecovery
 {

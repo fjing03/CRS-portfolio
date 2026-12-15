@@ -3,14 +3,11 @@
 namespace App\Actions;
 
 /**
- * The structured before/after/no-op receipt of one original-occurrence
- * release (SDD cancelled-slot-reuse, design D3/D4). The caller embeds it in
- * its own audit row (its legal `action`) — D4's `original_release` evidence
- * lives there, not in a new audit kind.
+ * What an original-occurrence release changed, what it skipped, and each cell's
+ * before and after values. The caller embeds it in its own audit row rather than
+ * adding a new audit type.
  *
- * Its own PSR-4 file on purpose: the repo's multi-class co-files (e.g.
- * `ReleaseRequestSlots` + `ReleaseDriftException`) are the trap the apply
- * brief warns about for new code.
+ * This class lives in its own file so loading order never matters.
  */
 final class OriginalOccurrenceReleaseReceipt
 {

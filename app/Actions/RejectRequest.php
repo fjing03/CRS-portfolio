@@ -20,19 +20,16 @@ use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 
 /**
- * PL decision — REJECT a pending replacement request (SDD
- * span-aware-approval-flow, design D2 + spec decision-flow R2).
+ * Reject a pending replacement request.
  *
- * The release family: the request-row lock HELD across the whole release →
-
- the ordered junction lock → check ALL still pending → per-slot version-checked
- * `pending→available` flips (VERBATIM CancelPendingRequest's flip+DELETE shape
- * ONLY — cancel's skip semantics are NOT copied: a drifted row THROWS out of
- * the txn, nothing half-releases) → junction rows DELETE → `status='rejected'`
- * + `approver_id` (the deciding PL — one identity slot, no rejector column) +
- * `decided_at` + the reason VERBATIM → ONE summary audit + per-flip audits →
- * mails AFTER commit. NO exception stamp, NO original release (the natural
- * conflict occurrence auto-returns on every read).
+ * Lock the request row, lock the linked slots in order, confirm each is still
+ * pending, then flip them back to available with a version check. Delete the
+ * links, mark the request rejected with the deciding user, the time, and the
+ * reason, and write the audits. Mail is queued after commit.
+ *
+ * This path is strict: a slot that drifted throws and the transaction rolls back,
+ * so nothing is half-released. The original class needs no release, because its
+ * conflict returns as soon as the request stops holding the slots.
  */
 final class RejectRequest
 {
@@ -78,11 +75,9 @@ final class RejectRequest
                     throw new RejectStaleException(ApprovalValidity::ALREADY_DECIDED);
                 }
 
-                /* 2026-11-11 (SDD cancel-whole-day, T1): steps 2–5 (ordered lock,
-                   every member still pending, version-checked flips, junction
-                   DELETE) live in ONE action now. THIS caller is STRICT: a drifted
-                   member throws, the transaction rolls back, nothing half-releases
-                   — the behaviour it has always had. */
+                /* The ordered lock, the pending check, the flips, and the link
+                   delete live in one action now. This caller stays strict: a
+                   drifted slot throws and nothing half-releases. */
                 try {
                     (new ReleaseRequestSlots)($locked, true, function (TimeSlot $slot) use ($locked, $decider, $reason): void {
                         AuditLog::create([
@@ -173,7 +168,7 @@ final class RejectRequest
         $venue = $venueId !== null ? Venue::find((int) $venueId) : null;
         $venueLabel = $venue !== null ? (string) $venue->room_code : '';
 
-        /* audit #29: the email reads the date too — `Mon, 9 Nov 2026, 1:30 PM ~ 3:30 PM`. */
+        /* The email also names the date, as in `Mon, 9 Nov 2026, 1:30 PM ~ 3:30 PM`. */
         $legacyTime = $start.' – '.$end;
         $semester = Semester::find((int) ($locked->classSession?->semester_id));
         $schedule = $legacyTime;
@@ -196,8 +191,7 @@ final class RejectRequest
             $deciderName,
         ));
 
-        /* SDD notifications-real-bridge: the proposer's rejected row rides the
-           SAME after-commit closure (the mail law). */
+        /* The proposer's notification joins the same after-commit hook as the mail. */
         $sessionRow = $locked->classSession;
         app(NotificationEmitter::class)->requestDecided(
             $proposer,

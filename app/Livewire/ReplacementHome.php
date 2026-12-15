@@ -20,24 +20,15 @@ use Illuminate\Support\Collection;
 use Livewire\Component;
 
 /**
- * My Replacements — the merged lecturer page (SDD replacement-merge-one-table).
+ * My Replacements for lecturers: one row per class occurrence, with the
+ * occurrence's newest request as the row's state.
  *
- * ONE table, ONE row per class occurrence (keyed class_session_id:week_number):
- * the class is the subject, its newest replacement request is the row's state.
- * The conflicting-classes query is unchanged from Replacement Home — a request
- * never adds or removes a row (design §1.1). What is new:
- *
- *  - the newest request's replacement span, remark and rejection reason reach
- *    the row through ONE shaping path (buildRow), fed by a BATCH span read so
- *    the query count never grows with the row count (design §1.3/§1.8);
- *  - the six-state vocabulary comes from ReplacementRequestMapper, so the
- *    badge, the card, the tab title and the sentence cannot disagree, and the
- *    page never decides a status (design §1.6);
- *  - cancelling is the SAME write path as before (CancelPendingRequest), and
- *    its answer carries the freshly re-read row — the page never assumes
- *    `cancelled` locally (design §1.7, law 4).
- *
- * The legacy mock template stays for the D10 mock-fallback reference.
+ * A request never adds or removes a row. The newest request's span, remark, and
+ * rejection reason reach the row through one shaping path that reads spans in a
+ * batch, so the query count does not grow with the row count. The row states come
+ * from the shared mapper, so the badge, card, title, and sentence agree, and the
+ * page never decides a status itself. Cancelling uses the same write path as
+ * before and returns the freshly read row.
  */
 class ReplacementHome extends Component
 {
@@ -77,17 +68,11 @@ class ReplacementHome extends Component
         $holidays = collect($this->holidaysForJs())
             ->keyBy(fn (array $h): string => $h['week'].':'.$h['dayIndex']);
 
-        /* The occurrence's NEWEST request, regardless of status — the row needs
-           a rejected/cancelled one too. The ordered keyBy keeps the last row
-           written, i.e. the newest (greatest submitted_at, tie-break id).
-           `replacement_time_slot_id` is REQUIRED: it is the anchor fallback for
-           a junction-less request (the batch span read only sees junction
-           rows). `replacement_span` is REQUIRED beside it (SDD
-           replacement-span-persistence, 2026-11-07): an explicit column list
-           silently returns NULL for anything it omits, and the anchor is one
-           30-minute cell — without the width a decided row reads 0.5 hours.
-           `remarks`/`rejection_reason` are DISPLAY-ONLY columns
-           (design §1.2) — no FK, no computation. */
+        /* The occurrence's newest request of any status, because the row needs a
+           rejected or cancelled one too. Ordering keeps the last row written.
+           The anchor slot is required: it is the fallback for a request with no
+           links. The stored width is required beside it, because the anchor alone
+           is one half-hour cell. Remarks and rejection reasons are display only. */
         $latestRequests = ReplacementRequest::query()
             ->with(['replacementTimeSlot.venue'])
             ->whereIn('class_session_id', $sessions->pluck('id'))
@@ -401,9 +386,8 @@ class ReplacementHome extends Component
     }
 
     /**
-     * The mock's spaced cohort convention ('DFT2 (S1) G1') now lives in
-     * App\Support\CohortLabel — the student pop-up needed the same law
-     * (SDD student-modal-staff-parity, 2026-11-11). Output is unchanged.
+     * Cohort labels in the page's spaced form. The shared helper keeps the
+     * student pop-up identical.
      */
     private function spacedCohortLabel(?Cohort $cohort): string
     {

@@ -5,13 +5,10 @@ namespace App\Support;
 use App\Models\Cohort;
 
 /**
- * The ONE spaced cohort convention — `DFT2 (S1) G1`.
+ * Cohort labels in one spaced form: `DFT2 (S1) G1`.
  *
- * Promoted from `ReplacementHome::spacedCohortLabel()` (private) when the
- * student Class Replacements pop-up needed the same facts as the staff pop-up
- * (SDD student-modal-staff-parity, 2026-11-11). Two copies of a formatting law
- * is one too many, so both components read it here; the staff payload's output
- * is byte-identical to what the private method produced.
+ * The student pop-up needed the same label the staff pop-up prints, so both read
+ * this helper instead of keeping two copies.
  */
 final class CohortLabel
 {

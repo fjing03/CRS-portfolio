@@ -9,17 +9,15 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Cancel the caller's own pending replacement request (FR 2.10): the slot
- * returns to available (D6 OCC release, version++), the request becomes
- * `cancelled` with decided_at, and the transition is audited.
+ * Cancel the caller's own pending request. The slots return to available with a
+ * version bump, the request becomes cancelled with the decision time, and the
+ * change is audited.
  *
- * Full-block extension (SDD full-block-reservation, design D5): the release
- * set = the junction rows (the LIVE receipt; nullable for legacy anchor-only
- * requests). ONE transaction, the row lock WAIT is ordered by id (same
- * deadlock pairing as the reservation), per-slot version-checked flip, a
- * per-slot audit row per ACTUAL flip (round-3 🟡: non-pending rows skip flip
- * AND audit — no false rows), the junction DELETE, and the request flip +
- * summary audit row.
+ * The release set is the request's linked slots; a legacy request without links
+ * falls back to its anchor. Everything happens in one transaction, with the row
+ * lock and an ordered slot lock. Each slot that actually changes gets a flip and
+ * an audit row; a slot that already moved is skipped without an audit. The links
+ * are then deleted, and the request and summary audit are written.
  */
 final class CancelPendingRequest
 {
@@ -38,10 +36,9 @@ final class CancelPendingRequest
         }
 
         DB::transaction(function () use ($request, $user): void {
-            /* 2026-11-11 (SDD cancel-whole-day, T1): the release itself now lives
-               in ONE action. Cancel keeps its NON-STRICT policy — a drifted slot is
-               skipped, no flip and no audit row — and keeps its own per-flip audit
-               (the helper only frees; the wording is the caller's). */
+            /* The release itself lives in one action now. This caller stays
+               non-strict: a drifted slot is skipped without a flip or audit, and
+               the per-slot audit wording stays here. */
             (new ReleaseRequestSlots)($request, false, function (TimeSlot $slot) use ($request, $user): void {
                 AuditLog::create([
                     'user_id' => $user->id,

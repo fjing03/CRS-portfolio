@@ -42,8 +42,8 @@
     var fired = false;
     var timer = null;
 
-    // Server refreshes _auth_last_activity on every request incl. Livewire AJAX —
-    // keep the client baseline in step (see SDD design §2).
+    // The server refreshes the last-activity stamp on every request, including a
+    // Livewire call, so keep the client baseline in step.
     try {
         if (window.Livewire && typeof window.Livewire.hook === 'function') {
             window.Livewire.hook('commit', function () {

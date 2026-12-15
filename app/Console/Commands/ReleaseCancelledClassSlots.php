@@ -16,34 +16,26 @@ use RuntimeException;
 use Symfony\Component\Console\Input\ArgvInput;
 
 /**
- * classes:release-cancelled-slots — the guarded existing-data cleanup
- * facility of SDD cancelled-slot-reuse (design D9, specs S26–S29).
+ * classes:release-cancelled-slots: clean up slots left behind by cancelled
+ * classes.
  *
- * DEFAULT = read-only dry-run: SELECTs only, no audit/notification/write of
- * any kind. It inventories the real cancellation pairs (a non-maintenance
- * `class_cancelled` audit + the matching CURRENT exception per exact
- * session/week), classifies every expected 30-minute cell through the shared
- * original-occurrence planner, and prints (optionally writes) a fingerprinted
- * plan: eligible originals with their exact before→after fields, protected
- * and available no-ops, and whole-occurrence exclusions for anything missing
- * or ambiguous.
+ * The default run is a dry run. It selects only, then lists the cancellation
+ * pairs it found, classifies every expected half-hour cell through the shared
+ * planner, and prints a fingerprinted plan: cells it would release with their
+ * before and after values, cells it would skip, and occurrences it excludes
+ * because a cell is missing or ambiguous.
  *
- * APPLY = explicit `--apply` + `--confirm-database` (exact current_database()
- * identity — live allowlist is `crs_portfolio_fresh` ONLY; rehearsals on
- * `crs_portfolio_testing`) + `--plan` (the approved fingerprinted plan
- * file, carrying the approval block) + `--snapshot`/`--snapshot-manifest`
- * (verified `pg_dump -Fc` + `pg_restore --list` receipts) + the separate
- * approval reference/operator + the operation id and audit actor. Every gate
- * fails closed; inside one transaction the scope is locked, re-measured and
- * fingerprint-compared — ANY drift aborts the whole plan before a write.
- * Zero notifications; one legal maintenance audit per released occurrence.
+ * Applying needs `--apply`, `--confirm-database`, `--plan`, `--snapshot`, and
+ * `--snapshot-manifest`, plus the approval reference and operator. Every gate
+ * fails closed. Inside one transaction the scope is locked, measured again, and
+ * compared with the approved fingerprint, so any drift aborts the whole plan
+ * before a write. It sends no notifications and writes one maintenance audit per
+ * released occurrence.
  *
- * `--env=testing` is FORBIDDEN (no `.env.testing` exists — it would silently
- * boot the demo `.env`); select the testing database only with the
- * `DB_DATABASE=crs_portfolio_testing` environment variable. There is no
- * scheduled invocation and no controller/render caller; recovery is a
- * separately approved operator operation and is deliberately NOT exposed
- * here.
+ * Never run with `--env=testing`: no `.env.testing` exists, so it would boot the
+ * demo settings. Select another database with `DB_DATABASE` instead. Nothing
+ * schedules this command, and no page calls it. Recovery is a separate approved
+ * operation.
  */
 final class ReleaseCancelledClassSlots extends Command
 {

@@ -7,34 +7,20 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * THE cancellation-evidence discriminator of the cleanup facility (SDD
- * cancelled-slot-reuse, design D9, spec S13/S26).
+ * Decide whether a cancellation really happened for one class and week.
  *
- * A cancellation PAIR exists only when BOTH hold for one exact
- * `(class_session_id, week_number)`:
+ * A pair needs both: a cancellation audit that is not a maintenance receipt and
+ * names a class and week, plus a current exception row for the same pair.
  *
- *   · at least one `class_cancelled` audit row that is NOT a maintenance
- *     receipt (`details.maintenance` falsy) and carries a parseable
- *     session/week identity in its details;
- *   · a CURRENT `class_exceptions` row for that same session/week.
+ * Everything else is not evidence: an approval's `official_event` stamp with no
+ * cancellation audit, this facility's own maintenance receipts, and legacy undo
+ * rows. Contradictions are reported, never repaired: duplicate audits, an undo row
+ * beside a live exception, a missing or duplicated exception, a reason mismatch, or
+ * a vanished class row.
  *
- * Everything else is deliberately NOT source evidence, exactly as D9
- * requires: an approval-only `official_event` exception stamp (no
- * cancellation audit), a maintenance `class_cancelled` receipt (this
- * facility's own receipts), and `class_cancel_undone` audits (the undo path
- * was removed; legacy undo rows never create pairs). Contradictions are
- * reported, never repaired: duplicate cancellation audits, an undo audit
- * alongside a live exception, a missing or duplicated current exception, a
- * reason mismatch between audit and exception, or a vanished session row.
- *
- * The pair-identity parse, the maintenance predicate and the
- * user-cancellation predicate are DELEGATED to the shared generic evidence
- * service {@see CancelledOccurrenceEvidence} — display and cleanup read ONE
- * rule, never a second copy. This class keeps only what is cleanup-specific:
- * the pair assembly, the stronger contradiction exclusions (duplicate
- * audits, undo evidence, reason mismatch, missing/duplicated current
- * exception, vanished session row) and the legacy-receipt skip. The current
- * exception AND the audits stay mandatory; there is no GUI coupling.
+ * Parsing and the maintenance and cancellation tests come from the shared evidence
+ * helper, so display and cleanup read one rule. This class adds the cleanup-specific
+ * parts: pair assembly, the stronger exclusions above, and skipping legacy receipts.
  */
 final class CancelledSlotCleanupEvidence
 {

@@ -18,9 +18,9 @@ function toggleTheme() {
 }
 
 function navigateHome() {
-    /* R-3 (round-3): logo goes to the page's role home (staff → My Timetable,
-       student → Student My Timetable); pages without a homeUrl land on the
-       welcome view. The layout emits window.PAGE_HOME. */
+    /* The logo goes to the page's own home: the staff timetable or the student
+       timetable, and the welcome view when the page declares none. The layout
+       provides `window.PAGE_HOME`. */
     window.location.href = window.PAGE_HOME || '/';
 }
 
@@ -481,10 +481,9 @@ class WeekNavigator {
         this._weekData = weekData;
         this._currentWeek = 0;
         this._selectId = selectId || 'weekSelect';
-        /* namespaced by default (sweep-fixes-round-1, F-11): pages that don't
-           pass a key get one derived from their select id, so sibling pages
-           can't overwrite each other's saved position anymore (the old
-           shared-collision note below). Explicit keys win when passed. */
+        /* Each page gets its own saved position, keyed from its select id unless it
+           passes a key, so sibling pages no longer overwrite each other. An explicit
+           key wins. */
         this._storageKey = storageKey || ('weekNav-' + (this._selectId || 'weekSelect'));
 
         /* optional visibility filter (page-supplied): when present, weeks
@@ -1016,10 +1015,8 @@ function buildReplacementNote(e, opts) {
     if (e.status === 'replacement' && e.remarks) {
         return '<span class="ev-note">(Replaced for ' + e.remarks + ')</span>';
     }
-    // SDD full-block-reservation user directive 2026-10-17 (option A): the
-    // natural conflict/holiday occurrence with a covered proposal shows the
-    // TEXT-SUFFIX hint INSIDE the red block ("Proposed ⏳") — the amber block
-    // rides the make-up slot's own payload now.
+    // A conflicted or holiday occurrence with a covered proposal shows a short
+    // hint inside the red block. The amber block belongs to the make-up slot.
     if (e.proposed) {
         return '<span class="ev-note">(Proposed ⏳)</span>';
     }
@@ -1103,11 +1100,9 @@ function buildTimetableGrid(cfg) {
         const th = document.createElement('th');
         th.className = 'hour-header';
         th.colSpan = 2;
-        /* PRINT READS 12-HOUR TIME (SDD timetable-print-v2): the paper's hour axis
-           prints its START over its END in 12-hour form, and the final column still
-           names where it stops because it takes the same `add30min` fallback. The
-           SCREEN header is untouched — the contract's `.hour-12` swap is the print
-           sheet's own rendering, since the two surfaces no longer share a header. */
+        /* The paper's hour axis prints the start over the end in 12-hour form, and
+           the last column names where it stops. The screen header is unchanged
+           because the two surfaces no longer share a header. */
         if (cfg.print) {
             th.innerHTML = '<span class="hour-top">' + to12h(hours[i]) + '</span>'
                 + '<span class="hour-bottom">' + to12h(hours[i + 2] || add30min(hours[i + 1])) + '</span>';
@@ -1251,18 +1246,13 @@ function buildTimetableGrid(cfg) {
         return div;
     }
 
-    /* ═════ print mode (SDD timetable-print-v2, 2026-11-16) ═════
-       The paper's block: two quiet corners, one bold centre, the time at the foot and
-       the note on the bottom centre line (contract BLOCK LAYOUT). It is built HERE,
-       by the same function that builds the screen block, under `cfg.print` — one
-       builder called twice, never a second renderer (design §1).
+    /* Print blocks: two quiet corners, one bold centre, the time at the foot, and
+       the note on the bottom line. Built here by the same function that builds the
+       screen block, so there is one builder rather than two renderers.
 
-       Pages supply the per-page shape through `cfg.printShape(e, day, di)`:
-         { cornerLeft, cornerRight, centre: [lines], coursePosition, note }
-       A declared coursePosition adds the typed course label; an empty centre falls
-       back to that label on pages where the centre normally contains cohorts.
-       and the paper's classes through `cfg.printClassFn(div, e, isHoliday)`, so a page
-       owns its status/ownership rules and this function stays page-agnostic. */
+       A page supplies its own shape through `cfg.printShape(e, day, di)` returning
+       { cornerLeft, cornerRight, centre, coursePosition, note }, and its own classes
+       through `cfg.printClassFn(...)`, so this function stays page-agnostic. */
     function printDayMeta(day) {
         /* the day cell keeps its name, its date and its holiday mark — no clock badges:
            "Today" and "OFF" say nothing on a sheet of paper */
@@ -2122,9 +2112,8 @@ function initGridSwipeGestures(onPrev, onNext) {
  */
 function goToReplacementInTimetable(requestId, week, basePath) {
     if (!requestId) return;
-    /* 2026-11-09 (SDD student-class-replacements §7): the student page shares this
-       helper. The third argument is the page the jump belongs to; the staff call
-       sites pass nothing and keep their exact URL. */
+    /* The student page shares this helper. The third argument names the page the
+       jump belongs to; the staff callers pass nothing and keep their URL. */
     const base = basePath || '/my-timetable-ui';
     window.location.href = base + '?repl-hl=' + encodeURIComponent(requestId) +
         (week ? '&repl-w=' + encodeURIComponent(week) : '');
@@ -3435,35 +3424,25 @@ function initMobileNav() {
     });
 }
 
-// ───── Notifications Panel (the NavNotifications islands' JS shell) ─────
-// SDD notifications-real-bridge: the badge/pill/rows are SERVER-rendered by
-// the wire:poll.10s.visible islands; the unread state lives in the DB
-// (notifications.read_at) — the localStorage/mock store ('notifications-read-
-// user-<staffId>' + window.MockData.notifications) is RETIRED. This section
-// keeps ONLY the shell + the mark-read wiring: open/close/Esc/overlay, the
-// pageLivewire() resolver, and the D4 durable POST (durableMarkNotifRead).
-// Still-true design notes: ONE FEED (notif-unified-feed, 2026-10-29) — the
-// panel views the recipient's whole mailbox on every page; the badge/pill
-// count the same number (F-2) and the recipient sees only their own rows.
-// All element lookups are guarded — the panel partial may be absent (the
-// login pages).
+// Notifications panel: the shell and the mark-read wiring.
+// The badge, pill, and rows are rendered on the server by the polling islands, and
+// unread state lives in the database, so the old browser store is gone. What
+// remains here is open, close, Escape, the overlay, the page component resolver,
+// and the durable read request. The panel shows the recipient's whole mailbox on
+// every page, the badge and pill count the same rows, and every lookup is guarded
+// because the panel is absent on the login pages.
 
-/* ───── Notifications (SDD notifications-real-bridge) ─────
-   The bell/panel markup is SERVER-rendered by the NavNotifications islands
-   (wire:poll.10s) — the badge, pill, list and caught-up swap all live in the
-   component. The read path is the DURABLE POST below (the D4 law: mark read
-   BEFORE the native navigation, keepalive so in-flight navigation can't kill
-   the write). The localStorage/mock store is retired (round-2 🟡s). */
+/* Notifications
+   The bell and panel markup is rendered on the server by the component, which polls
+   every 10 seconds. Marking read posts to the server before the browser follows the
+   link, so a navigation cannot cancel the write. No browser store remains. */
 
-/** The PAGE component resolver (SDD notifications-real-bridge hotfix):
- *  the bell island renders BEFORE the page content, so Livewire.first() now
- *  resolves to nav-notifications and page actions (approve/reject/cancel/
- *  intentSessionOptions/submitBlocks/cancelClass) would miss their methods.
- *  The house's page actions must ALWAYS hop onto the page component.
- *  Livewire-4 shape note (pagelivewire-wire-call-shape, 2026-10-29): all()
- *  returns RAW Component objects (no .call); the call API lives on $wire
- *  (aliases call->$call) — the resolver returns comp.$wire; the island
- *  exclusion is spelling-agnostic (the registered name form varied). */
+/** Resolve the page's own component.
+ *  The bell island renders before the page content, so a plain Livewire.first()
+ *  resolves to the notification island and page actions would miss their methods.
+ *  Page actions must always call the page component.
+ *  Livewire 4 returns raw components from all(), while the call API lives on $wire,
+ *  so this returns that, and the island exclusion ignores the name's spelling. */
 window.pageLivewire = function () {
     if (!window.Livewire) return null;
     const all = window.Livewire.all ? window.Livewire.all() : [];
@@ -3811,10 +3790,10 @@ class DateHelper {
 // ───── Days-left display contract (replacement-home surfaces: table cell,
 // mobile card footer, quick-view modal Status row — 3rd-duplication promo) ─────
 
-/* ───── Working days (user law 2026-11-07, SDD waived — display only) ─────
-   The class-date countdown counts WORKING days: Mon–Fri and not one of the
-   semester's own holiday rows (the same set the timetable greys out and the
-   booking lead-time rule already skips — never a hard-coded calendar). */
+/* Working days
+   The countdown counts working days: Monday to Friday, excluding the semester's own
+   holidays. That is the same set the timetable greys out and the booking lead time
+   skips, never a hard-coded calendar. */
 
 /* The semester's public-holiday DATES as 'Y-m-d' keys — the ONE derivation in
    the page. MockData.holidays carries week + dayIndex only, so the dates come
@@ -3960,11 +3939,10 @@ function formatDateTime(iso) { return DateHelper.formatDateTime(iso); }
 function fmt(d) { return DateHelper.fmt(d); }
 function add30min(t) { return DateHelper.add30min(t); }
 
-/* The venue's per-type session vocabulary (SDD lt-venue-capacity-rule D5).
-   ONE canonical phrase per room law (§10.0 same-meaning-same-wording — no
-   word-order variants): Lecture Hall & Tutorial Rooms both admit L/T
-   (capacity-gated); labs keep P. Unknown rawType → '' so a payload typo
-   can never advertise a wrong law. */
+/* The phrase for each venue's session type, so one room rule reads the same
+   everywhere: lecture halls and tutorial rooms admit lectures and tutorials, with
+   capacity checked separately, and labs keep practicals. An unknown type returns an
+   empty string rather than advertising the wrong rule. */
 function venueTypeWording(rawType) {
     /* lh-l-only-revert (2026-10-20): Lecture Halls narrow back to L-only
        (the phrase per RAW type; the tutorials keep the L/T dual shape). */
@@ -4999,12 +4977,10 @@ function withWeekLivewireGuard(api) {
     else document.addEventListener('livewire:init', wire);
 })();
 
-/* The PL nav badge count — REAL-state-first (SDD span-aware-approval-flow
-   user report 2026-10-18): the layout's nav partial renders the server count
-   into `window.PENDING_NAV_COUNT`; the approval page can pass a fresh count
-   after a decision (the wire response's own row set). The MockData fallback
-   remains ONLY for untouched-era streams (a mock page without the partial's
-   count never renders a fake number anymore). */
+/* The Programme Leader's nav badge count. The layout renders the server count into
+   `window.PENDING_NAV_COUNT`, and the approval page can pass a fresh count after a
+   decision. The mock fallback only covers pages that never render the count, so no
+   page shows a made-up number. */
 function updateNavBadge(count) {
     if (count === undefined || count === null) {
         if (typeof window.PENDING_NAV_COUNT === 'number') {
@@ -5119,10 +5095,8 @@ function initDataTipTooltips() {
         if (!tipText) { hide(); return; }
         tip.textContent = tipText;
         tip.classList.toggle('data-tip-tooltip--wrap', el.hasAttribute('data-tip-wrap'));
-        /* SDD tidy-arrangement-cell-tooltips (2026-10-27): the multi-line
-           tips (the arrangement's conflict-state header + one block per
-           class) render pre-line; every existing single-line tooltip stays
-           nowrap byte-for-byte (the global rule is untouched). */
+        /* Multi-line tooltips keep their line breaks: the arrangement's conflict
+           header and its per-class blocks. Single-line tooltips stay on one line. */
         if (tipText.indexOf('\n') !== -1) {
             tip.classList.add('data-tip-tooltip--multi');
         } else {
@@ -5226,9 +5200,8 @@ class VenueDropdown {
         this.onSelect = opts.onSelect || function() {};
         this.recentStorageKey = opts.recentStorageKey || 'venueRecent';
         this.maxRecent = opts.maxRecent || 5;
-        /* SDD rearrangement-toolbar-tooltips Batch 2: the arrangement's
-           selector-voice trigger tip ('Replacement VENUE Selector: …');
-           unset = the historical tip (other consumers byte-identical) */
+        /* The arrangement's venue trigger reads in selector voice, like
+           "Replacement VENUE Selector: …". Unset keeps the older tooltip. */
         this.triggerTipPrefix = opts.triggerTipPrefix || null;
         /* Opt-in page-local trigger label renderer (arrangement uses
            code + seats); unset = every other page's existing label. */
@@ -5562,7 +5535,7 @@ class VenueDropdown {
            groups CiscoLab under Lab, so this is where its true name shows. */
         const floorNum = parseInt(v.code.charAt(1));
         const floorLabel = floorNum === 0 ? 'Ground Floor' : 'Floor ' + floorNum;
-        const typeName = VenueDropdown.humanizeType(v.type); /* one vocabulary — the trigger label + this tip agree (user 2026-10-27) */
+        const typeName = VenueDropdown.humanizeType(v.type); /* one vocabulary, so the label and this tip agree */
         row.dataset.tip = v.code + ' · ' + typeName + ' · ' + floorLabel + ', Block ' + v.code.charAt(0);
 
         /* 2026-11-10 (user): no venue favourite star anywhere — the room row
@@ -5666,10 +5639,8 @@ class VenueDropdown {
 
     /* ── Helpers ────────────────────────────────────────────── */
 
-    /* One vocabulary for a venue type's written name (user 2026-10-27):
-       Tutorial → "Tutorial Room", CiscoLab → "Cisco Lab" (a space — the raw
-       enum is unreadable), LectureHall → "Lecture Hall", Lab unchanged.
-       Static so every surface (trigger label, tips, badges) shares one law. */
+    /* One written name per venue type: tutorial room, Cisco lab, lecture hall, and
+       lab. Static, so the trigger label, tooltips, and badges agree. */
     static humanizeType(type) {
         return { Tutorial: 'Tutorial Room', CiscoLab: 'Cisco Lab', LectureHall: 'Lecture Hall' }[type] || type;
     }
@@ -5686,15 +5657,11 @@ class VenueDropdown {
         }
         const v = this.venues.find(x => x.code === this.selectedCode);
         if (v) {
-            /* venue-trigger-label law (user 2026-10-26 + 2026-10-27), the
-               mock-statics-die re-cut: the LABEL names the SHORT form
-               (the server-stamped `short_name` — G1(b), the display law
-               lives server-side; the venueRealNames JS mirror is DELETED);
-               the HOVER tooltip shows the FULL name when it differs from
-               the short (`B005 — Computer Laboratory 5 (28 seats)`), and
-               the label text verbatim for the code-suffixed rooms (the
-               code is never duplicated: 'Tutorial Room B002'). The class
-               owns both so pages can't drift apart. */
+            /* The label shows the short name the server stamps, and the tooltip
+               shows the full name when it differs, such as
+               `B005 — Computer Laboratory 5 (28 seats)`. For rooms with a code
+               suffix the label text is used as it is, so the code is never repeated.
+               This class owns both, so pages cannot drift. */
             const suffixRe = new RegExp('\\s*' + v.code + '\\s*$');
             let base = v.short_name
                 || (v.name ? v.name.replace(suffixRe, '').trim() : '')
@@ -5716,10 +5683,9 @@ class VenueDropdown {
             const longBase = v.name ? v.name.replace(suffixRe, '').trim() : '';
             const tipBase = (longBase && longBase !== base) ? longBase : base;
             const tipText = v.code + ' \u2014 ' + tipBase;
-            /* SDD rearrangement-toolbar-tooltips Batch 2: the arrangement passes
-               triggerTipPrefix ('Replacement VENUE Selector: ') → the new
-               '… (Capacity: N seats)' identity shape; unset = the historical
-               'N seats' shape (venue-timetable byte-identical). */
+            /* The arrangement passes a prefix such as
+               "Replacement VENUE Selector: " and gets the capacity in the label.
+               Without it the older "N seats" shape is used. */
             this.trigger.setAttribute('data-tip', this.triggerTipPrefix
                 ? this.triggerTipPrefix + tipText + ' (Capacity: ' + v.capacity + ' seats)'
                 : tipText + ' (' + v.capacity + ' seats)');
@@ -5845,18 +5811,11 @@ const ClassCancellation = {
         return clsDateMs >= this._cutoffDate().getTime();                // S5 (the window law)
     },
 
-    /* S5's window origin (SDD class-cancel-2-working-day-window, user law
-       2026-10-27, holiday-aware 2026-11-05): midnight of (today − 2 WORKING
-       days). Walks back from today's midnight skipping Sat+Sun AND the
-       semester's public holidays — the 2026-11-05 UI/UX brief: "exclude
-       weekends and applicable public holidays when calculating working
-       days". The user's Monday example still holds when no holiday sits in
-       the window: the two previous working days are FRI (1 back) and THU
-       (2 back), so the cutoff lands Thursday. The S4 guard still blocks
-       cancelling ON a holiday independently. Anchored on getTodayMs() (the
-       demo-clock law family shared with leadTimeCutoff/isSlotTooSoon; the
-       real-clock fallback is exactly what the three cancel consumers run —
-       MockData.mockNow = null on all of them). */
+    /* The earliest cancel date: midnight two working days back. Counting walks back
+       from today, skipping weekends and the semester's holidays, so a Monday lands on
+       the previous Thursday when no holiday intervenes. A separate check still blocks
+       cancelling on a holiday. The clock comes from getTodayMs(), shared with the
+       lead-time checks the cancel pages already use. */
     _cutoffDate() {
         const holidays = this._holidayDateKeys();
         const d = new Date(getTodayMs());
@@ -6119,12 +6078,9 @@ const ClassCancellation = {
        single-homed; the server bridge only runs after this passes. */
     preflight(event, days, weekIndex, reason, detail) {
         if (!this.isCancellable(event, days, weekIndex)) {
-            /* SDD class-cancel-2-working-day-window (D3, review round-1):
-               TWO-WAY hint re-keyed on the WINDOW law — the window wording
-               iff the class date is genuinely OUTSIDE the window; the
-               generic fallback for the S2/S3/S4 failures (e.g. a twin
-               already cancelled via ledger replay in another tab) — an
-               in-window class must never read a specific false claim. */
+            /* Name the window only when the class date really falls outside it.
+               The other failures keep the generic message, so a class inside the
+               window never reads a wrong, specific claim. */
             const clsEnd = this.endDateTime(event, days, weekIndex);
             const outside = !clsEnd || (new Date(clsEnd.getFullYear(), clsEnd.getMonth(), clsEnd.getDate()).getTime()
                 < this._cutoffDate().getTime());
@@ -6431,7 +6387,7 @@ const CancelClassModal = {
         this._bound = true;
     },
 
-    /* ───── The whole-day block (SDD cancel-whole-day) ─────────────────────── */
+    /* The whole-day block */
 
     /**
      * Ask the server for THIS lecturer's classes on the opened class's date.
@@ -6741,10 +6697,9 @@ const CancelClassModal = {
         this._bind();
         this._renderReasons();
         this._renderImpact();
-        /* 2026-11-11 (SDD cancel-whole-day): the whole-day block needs the day's
-           classes, which only the server knows on the cohort/venue pages. The
-           modal opens immediately; the block appears when the read answers, and
-           stays absent when the day has nothing else to cancel. */
+        /* The whole-day block needs the day's classes, which only the server knows on
+           the cohort and venue pages. The dialog opens at once, and the block appears
+           when the answer arrives. It stays absent when the day has nothing else. */
         this._loadDayScope();
         /* 2026-11-10 (item 5): a fresh open starts with a BLANK "Other" detail and
            its block closed; _refreshGate() then sets the wrapper from the reason. */
@@ -6910,9 +6865,9 @@ const CancelClassModal = {
 
             return;
         }
-        /* 2026-11-11 (SDD cancel-whole-day): a ticked block means the decision is
-           the WHOLE day. The server re-resolves the set from (week, day), so this
-           list only decides whether to take that path — never what it cancels. */
+        /* A ticked block means cancelling the whole day. The server resolves that set
+           from the week and day, so this list only decides whether to take that path,
+           never what it cancels. */
         const daySel = this._daySelection();
         const dayIds = daySel.filter((x) => x.session).map((x) => x.session);
         const dayRequests = daySel.filter((x) => x.request).map((x) => x.request);
@@ -7281,11 +7236,11 @@ const CancelClass = {
 
 
 
-/* ═════ LastVisit — the dd memory (SDD last-visit-dd-memory) ═════
-   Per-tab sessionStorage; the USER isolation lives in the id-suffixed key
-   (the helper NEVER reads MockData identity on real-DB pages — the id
-   arrives EXPLICITLY from each page's payload). try/catch-guarded: the
-   memory is a nicety, private-mode/quota silence is the contract. */
+/* LastVisit: the dropdown memory
+   Kept per tab in sessionStorage, with the user in the key. The helper never reads
+   the user from mock data on real pages; each page passes the id in its payload.
+   Wrapped in try/catch, because the memory is a convenience and a private window may
+   refuse storage. */
 const LastVisit = {
     key(name, id) {
         return 'lastvisit-' + name + '-' + (id || '');
@@ -7310,23 +7265,19 @@ window.LastVisit = LastVisit;
 
 
 
-/* ═════ TimetableResponsive — the ≤1279px chrome for the two timetable pages ═════
-   SDD my-timetable-responsive-prompt (lane frozen 2026-11-15). Batch A = the shell
-   (state, breakpoints, `data-tt-mode`); Batch B = the phone (day strip, agenda card,
-   next-class hint — T4/T5/T6); Batch C = the tablet window (transposed grid, window
-   cell — T7/T8); Batch D = the Week summary sheet (T9). The two blades still do not
-   call init(): they opt in at T11 (staff, phase A) and T14 (student, phase B).
+/* TimetableResponsive: the chrome below 1280px for the two timetable pages
+   The shell holds the state, the breakpoints, and `data-tt-mode`. The phone band adds
+   the day strip, the agenda card, and the next-class hint. The tablet band adds the
+   transposed grid and its cell. The week summary sheet comes last. A page opts in by
+   calling init().
 
-   The scope class `.tt-responsive` is the whole safety story: the page root carries
-   it, every rule the lane adds to theme.css is prefixed with it, and this module
-   only ever acts when it finds one.
+   `.tt-responsive` on the page root is the safety measure: every rule this adds to
+   theme.css is prefixed with it, and this module only acts when it finds one.
 
-   State law (design §3): ONE object, `{ width, day, mode }`. `mode` is
-   'agenda' | 'window' | 'full'; `day` is 0..6 (Monday first) and is CLAMPED on every
-   crossing, never reset, so a day selected at 900px is still the selected day at
-   1300px and a 7-day week can never leave a stale index. The three matchMedia
-   queries are the only listeners: the top bar is a fixed `var(--top-bar-height)`,
-   so there is nothing to measure and no separate `resize` listener (design §3). */
+   State is one object, `{ width, day, mode }`. `mode` is agenda, window, or full.
+   `day` is 0 to 6 with Monday first, and it is clamped rather than reset when the
+   width changes, so a chosen day survives a resize. The three media queries are the
+   only listeners; the top bar has a fixed height, so nothing needs measuring. */
 const TimetableResponsive = {
     /* The page's config as passed by init() (design §6): { scope, pageKey, readonly,
        onEventClick, events(), days(), findNextClass(fromWeek, fromDay) }. Replaced on
@@ -8984,15 +8935,19 @@ const TimetableResponsive = {
 window.TimetableResponsive = TimetableResponsive;
 
 /* ═════════════════════════════════════════════════════════════════════════════
-   PRINT SHEET — the paper surface (SDD timetable-print-v2, 2026-11-16)
+   PRINT SHEET — the paper surface
 
-   The paper is its OWN table, painted by buildTimetableGrid() through its `print`
-   flag (design §1/§4). Everything here is either a pure derivation the four pages
-   share, or the PrintSheet object that owns the header, the toggle, the density
-   flag and (Batch C) the fit pass.
+   The paper is its own table, painted by buildTimetableGrid() through its print
+   flag, with its own ids and classes so page-wide scans do not count it. It is not
+   a restyle of the screen grid: print CSS can only hide things, and the paper can
+   print a whole semester the screen never shows.
 
-   The screen is not involved: no function below is called by the screen build, and
-   none of them reads what is rendered — they read the payload.
+   Everything here is either a pure derivation the four pages share, or the
+   PrintSheet object that owns the header, the toggle, the density flag, and the fit
+   pass.
+
+   The screen is not involved: no function below runs during a screen build, and
+   none reads what is rendered — they read the payload.
    ═════════════════════════════════════════════════════════════════════════════ */
 
 /**

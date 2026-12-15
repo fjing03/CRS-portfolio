@@ -5,11 +5,9 @@ namespace App\Services;
 use RuntimeException;
 
 /**
- * The recovery rehearsal refused EVERYTHING (SDD cancelled-slot-reuse,
- * design D9, spec S30): at least one receipt cell drifted or was reused, so
- * no partial restore may happen. The transaction rolls back untouched — the
- * real recovery decision belongs to the operator, with the affected
- * bookings reported.
+ * The rehearsal refused everything, because at least one receipt cell drifted or
+ * was reused, and no partial restore is allowed. The transaction rolls back
+ * untouched, and the affected bookings are reported so the operator can decide.
  */
 final class CancelledSlotCleanupRecoveryRefused extends RuntimeException
 {

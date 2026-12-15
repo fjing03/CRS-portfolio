@@ -8,31 +8,19 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * THE arrangement grid's actual slot holders (SDD cancelled-slot-reuse Part B,
- * design D8 / spec R7 S24) — the room arm's owner evidence, resolved per slot
- * from live request receipts, never from a stale `class_session_id`:
+ * Work out who actually holds each slot on the arrangement grid. A live request
+ * beats a stale class ID, and a slot with no live claim is left to the class
+ * geometry the caller already has.
  *
- *   owners  — the slots whose holder is PROVEN to be exactly one active
- *             request, validated through the SAME strict claim core the
- *             release paths use ({@see OriginalOccurrenceReservation::validateRequestClaim()}:
- *             a coherent junction run or the documented junction-less
- *             anchor/span fallback via `ReplacementRequestMapper::spanFromAnchor()`,
- *             every cell in the claim's state). The live receipt outranks any
- *             stale original id;
- *   cells   — each proven request's FULL actual cell run (the holder's real
- *             span, not an anchor or half-cell);
- *   unknown — the slots an active claim touches without proving it (a
- *             malformed/contradictory receipt, or two claims on one cell):
- *             the cell stays blocked and its explanation stays NEUTRAL — no
- *             fabricated class name, no resurrected cancelled original (S25).
+ *  owners  - slots proven to belong to exactly one active request, using the
+ *            same strict proof as the release actions: a coherent linked run, or
+ *            an anchor plus stored width when there are no links.
+ *  cells   - each proven request's full run, not just its anchor or last cell.
+ *  unknown - slots an active claim touches without proving them, such as a
+ *            malformed run or two claims on one cell. These stay blocked with a
+ *            neutral label: no guessed class name and no cancelled original.
  *
- * Slots with NO active claim stay unclaimed: the caller's class-geometry
- * labels decide, and a cancelled original is already excluded there — a freed
- * occurrence is never described as holding the room.
- *
- * SELECT-only: it never locks and never writes. The cost is bounded by the
- * DISTINCT active requests touching the grid's slots (the strict proof runs
- * once per request), never per slot.
+ * Read-only, and the strict proof runs once per request rather than per slot.
  */
 final class ArrangementSlotHolders
 {
@@ -62,8 +50,8 @@ final class ArrangementSlotHolders
 
         $inputIds = array_fill_keys($slotIds, true);
 
-        // 1. the live junction receipts on these slots (one link per slot —
-        //    the UNIQUE time_slot_id law — plus any stray link, fail closed).
+        // 1. The live links on these slots. Each slot has at most one; a stray
+        //    link refuses the claim.
         $touched = [];
         $candidateIds = [];
 
@@ -94,13 +82,11 @@ final class ArrangementSlotHolders
             $touched[(int) $request->replacement_time_slot_id][$requestId] = true;
         }
 
-        // 3. the junction-less legacy claims whose anchor is NOT one of the
-        //    grid's rows — the grid input carries only occupied/pending rows,
-        //    so an anchor row that drifted `available` would hide a claim
-        //    whose tail cells are still in the input (S24). One bounded
-        //    pass: the grid's own semester(s) only, no junction receipt,
-        //    eager anchor, matched on the input's coordinate tuple — the
-        //    shared validator then proves or refuses it like any other.
+        // 3. Claims with no links whose anchor is not one of the grid's rows. The
+        //    grid only carries occupied and pending rows, so an anchor that became
+        //    available would hide a claim whose remaining cells are still shown.
+        //    Read the grid's semesters only, match on coordinates, and let the
+        //    shared proof accept or refuse the claim like any other.
         $tuples = [];
 
         foreach ($slots as $slot) {

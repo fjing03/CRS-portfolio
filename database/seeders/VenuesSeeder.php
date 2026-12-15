@@ -8,15 +8,11 @@ use Illuminate\Support\Facades\DB;
 class VenuesSeeder extends Seeder
 {
     /**
-     * Block B venue groups per CodingMAIN §3 rules.
+     * Venue groups.
      *
-     * `$names` carries a room's TRUE short name (user 2026-10-27) when the
-     * real world names it specifically — e.g. the computer labs are numbered
-     * independently of their codes (B009 = Lab 1 … B005 = Lab 5); rooms
-     * without an entry keep the shared "label code" name.
-     *
-     * @param  array<int, string>  $codes
-     * @param  array<string, string>  $names
+     * `$names` carries a room's short name when the real room has one, such as the
+     * computer labs, which are numbered independently of their codes. Rooms without
+     * an entry keep a name built from their label and code.
      */
     private function insertGroup(array $codes, string $label, string $type, string $allowed, int $capacity, array $names = [], ?string $description = null): void
     {
@@ -36,9 +32,7 @@ class VenuesSeeder extends Seeder
 
     public function run(): void
     {
-        // Tutorial Rooms (capacity 35, allowed L/T) — venue info-changes
-        // (user 2026-10-27, docs/demo-db-data-changes.md): the descriptions
-        // carry the room's admission law.
+        // Tutorial rooms, with descriptions that state what each room admits.
         $this->insertGroup(
             ['B002', 'B014', 'B015', 'B016', 'B017', 'B018', 'B100', 'B101', 'B102', 'B103', 'B104', 'B105', 'B106', 'B107', 'B108', 'B109'],
             'Tutorial Room', 'tutorial', 'L,T', 35,
@@ -51,9 +45,8 @@ class VenuesSeeder extends Seeder
             [],
             'Lecture Hall. For LECTURE.');
 
-        // Computer Labs (capacity 28, allowed P only) — real room names
-        // (user 2026-10-27: Computer Laboratory 5..1 keyed to B005/B009/
-        // B010/B011 — the full word per the info-changes slide).
+        // Computer labs are named in full, numbered from five down to one for
+        // B005, B009, B010, and B011.
         $this->insertGroup(
             ['B005', 'B009', 'B010', 'B011'], 'Computer Lab', 'lab', 'P', 28,
             [

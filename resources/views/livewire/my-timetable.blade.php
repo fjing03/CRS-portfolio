@@ -1,6 +1,5 @@
-{{-- Livewire full-page view (SDD wire-backend-into-refactored-ui). Real data
-     feeds the shared grid engine; page CSS/JS inline per design D2. Legacy
-     mock template untouched for the D10 fallback. --}}
+{{-- My timetable: real data drawn by the shared grid, with this page's styles
+     and scripts. --}}
 
 @section('title', 'My Timetable')
 
@@ -14,12 +13,8 @@
         }
         .modal-footer-left { display: flex; align-items: center; }
         .modal-footer-right { display: flex; align-items: center; gap: 10px; }
-        /* SDD cohort-venue-replace-now (the promote-to-shared receipt, user
-           ask 2026-10-25): the .btn-replace-now rules moved to theme.css —
-           the ONE source the three table pages share (my-timetable used to
-           hold the only definition while cohort/venue buttons were
-           unstyled). No local duplicate remains; the visuals = the same
-           token set (--color-error-container family). */
+        /* The Replace Now button styles live in theme.css, shared by the three
+           table pages, so nothing is duplicated here. */
         .timetable td.hour-cell.offday-slot { background: transparent; }
         .timetable td.today-cell.offday-slot { background: transparent; }
         .timetable td.hour-cell.offday-slot .cell-empty { background: transparent; }
@@ -78,10 +73,8 @@
     <!-- ─── Grid Wrapper ─── -->
     @include('partials.ui-grid-table')
 
-    <!-- ─── Print surfaces (SDD timetable-print-v2, 2026-11-16) ───
-         Off-screen, laid out, invisible: the paper's header and its own table. The
-         context is this page's own identity — a person, so the ID prints (contract
-         ONE HEADER). See partials/ui-print-header.blade.php. -->
+    <!-- Print surfaces, off screen: the paper's header and its own table. The
+         context is a person, so the ID prints. -->
     @php
         $printStaffName = auth()->user()?->name ?? '';
         $printStaffId = (string) (auth()->user()?->lecturer?->staff_id ?? '');
@@ -168,10 +161,8 @@
             <button class="btn-close-modal" onclick="closeModal()">Close</button>
         </div>
         <div class="modal-footer-right">
-            <!-- occurrence-week-pin-truthfulness D-P4: the handoff reads the
-                 event's EXACT-PAIR stamp week (never window.currentWeek —
-                 its stale restore/Today-button/shortcut desync made #11 book
-                 week 5 while the fact lived at W14). -->
+            <!-- The handoff uses the week stamped on the event, not the week the
+                 page happens to show, which could be stale. -->
             <button class="btn-replace-now" id="btnReplaceNow" style="display:none" onclick="goToReplacementFor(currentModalEvent?.id, rarityReplaceOccurrenceWeek(), 'my-timetable')"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg> Arrange Replacement</button>
         </div>
     @endsection
@@ -197,7 +188,7 @@
             window.weekData = generateWeekData();
             const weekData = window.weekData;
             const eventsData = @json($eventsByWeek);
-            window.eventsData = eventsData;   // SDD occurrence-week-pin-truthfulness: the tests + the popup gate read the served truth
+            window.eventsData = eventsData;   // the tests and the popup gate read the served events
 
             /* class-modal-affordances T1: the cancel machinery's twin store —
                resolveMatches reads MockData.myTimetable.eventsByWeek (the
@@ -226,13 +217,10 @@
                 const isConflict = (days[event.di] && days[event.di].holiday) || event.status === 'conflict';
 
                 const replaceBtn = document.getElementById('btnReplaceNow');
-                /* occurrence-week-pin-truthfulness D-P4: the EXACT-PAIR gate —
-                   the button exists ONLY where the occurrence's own week
-                   carries a live conflict fact (holiday / exception /
-                   venue-restriction; the ResolvesTimetableTimeline week loop
-                   stamps it). Livewire's marker morph can blank the DOM
-                   clone's extra key — re-read the truth from the SERVED
-                   array (id+di identity) before deciding. */
+                /* Show the button only where the occurrence's own week has a
+                   conflict: a holiday, an exception, or a venue restriction. A
+                   Livewire update can drop the extra key from a copied node, so
+                   read the fact again from the served array before deciding. */
                 var stampedEvent = event;
                 try {
                     (window.eventsData[currentWeek] || []).forEach(function (x) {
@@ -282,8 +270,8 @@
                 );
             }
 
-            /* the popup's handoff: the STAMPED event's week — re-derived from
-               the served array (the morph-clone-proof channel; D-P4). */
+            /* The pop-up handoff uses the event's stamped week, read again from
+               the served array so a copied node cannot lose it. */
             function rarityReplaceOccurrenceWeek() {
                 var ev = window.currentModalEvent;
                 if (ev && ev.occurrenceFact && ev.occurrenceFact.week) {
@@ -400,13 +388,10 @@
                 updateSummary();
                 buildPrintSheet();
 
-            /* ═══ The paper (SDD timetable-print-v2, 2026-11-16) ═══
-               The sheet is its own table, built by the SAME builder from a set derived
-               here (design §1). My Timetable leads with the COHORTS in the centre and
-               puts the COURSE in the top-right corner: a lecturer already knows their
-               own course and needs to know who is in the room (contract BLOCK LAYOUT).
-               Every block on this page is the viewer's own, so the paper draws no
-               ownership split — the key has no ownership line here. */
+            /* The printed sheet is its own table built by the same builder. My
+               timetable leads with the cohorts and puts the course in the corner: a
+               lecturer knows their own course and needs to know who is in the room.
+               Every block is the viewer's own, so the paper has no ownership split. */
             function printCohortLines(e) {
                 if (e.cohorts && e.cohorts.length) return e.cohorts.slice();
                 return e.cohort ? [e.cohort] : [];

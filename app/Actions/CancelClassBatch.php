@@ -26,46 +26,29 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Cancel a SET of class occurrences as ONE decision (SDD cancel-whole-day, T2;
- * SDD cancelled-slot-reuse A05/A06 — original-slot release integrated).
+ * Cancel several class occurrences as one decision.
  *
- * The user's rule (2026-11-11): a lecturer who is away for a day cancels the day,
- * not four separate classes. Because that one action can also withdraw requests
- * students were waiting on, it is deliberately strict:
+ * A lecturer who is away for a day cancels the day rather than each class. That
+ * single action can also withdraw requests students were waiting on, so it
+ * checks everything first: ownership, the week range, the notice window, the
+ * holiday and Sunday rules, the reason, and that no exception exists yet. It
+ * checks again under the locks, so what is cancelled is what was verified.
  *
- *   · every item is re-checked BEFORE anything is written — owner, the 1–14 week
- *     range, the 2-working-day window, the holiday/Sunday ban, the reason, and
- *     "no exception for this occurrence yet" — first cheaply, then AGAIN under
- *     the locks, so the locked truth is what is cancelled;
- *   · ONE transaction: the complete mutation union (advisory locks, source
- *     sessions, attached requests and the original + landing slot union) is
- *     locked FIRST through {@see OccurrenceMutationLocks}, in D4 order;
- *   · EVERY selected occurrence's original cells are classified BEFORE any
- *     flip or closure — a missing or ambiguous cell refuses the WHOLE batch;
- *   · a pending or approved request on a cancelled occurrence is CLOSED in the
- *     same transaction (status `cancelled`, `decided_at`) and ONLY its proven
- *     landing cells are freed through `ReleaseRequestSlots`' explicit
- *     cancellation-only policy — a newer holder is never released; the flips
- *     ride a truthful `attached_release` receipt inside the `class_cancelled`
- *     audit (junction ids captured before the delete, per cell the ACTUAL old
- *     state/version/owner → available, owner pointer cleared);
- *   · the original cells are released through `ReleaseOriginalOccurrenceSlots`
- *     with the locked, freshly re-planned plan; the receipt rides the existing
- *     legal `class_cancelled` audit (`original_release`) — no new audit kind;
- *   · one audit row per cancelled class;
- *   · notifications AFTER the OUTERMOST commit, one fan-out per class — a
- *     rollback sends none;
- *   · SDD approved-replacement-cancellation (D1–D3): an optional
- *     `$approvedTargets` list (request_id + LANDING week/day) lets the same
- *     batch cancel an OWNED APPROVED replacement. The union lock covers the
- *     request (and through it its source session and landing cells) as EXTRA
- *     requests — an approved target is never planned or released as an
- *     original occurrence and never refused for a duplicate exception. The
- *     proven landing booking is freed through the strict attached policy, the
- *     request becomes `cancelled`, and the audit stays `cancelled` (never
- *     `class_cancelled` — the source history is immutable). The landing
- *     window/holiday/Sunday gates are ALWAYS enforced on the server, single
- *     cancellation included, on the ACTUAL landing date.
+ * All writes share one transaction. The sessions, attached requests, and slots
+ * are locked first through {@see OccurrenceMutationLocks}. Every selected
+ * occurrence's original cells are classified before anything changes, and a
+ * missing or ambiguous cell refuses the whole batch.
+ *
+ * A pending or approved request on a cancelled class is closed in the same
+ * transaction, and only its own landing cells are freed; a newer holder is never
+ * released. The audit records what was freed. Original cells are released from
+ * the plan captured under the locks. Each cancelled class gets one audit row, and
+ * notifications are queued after the outermost commit, so a rollback sends none.
+ *
+ * An optional approved-target list lets the same batch cancel an approved
+ * replacement at its landing slot. The request and its landing cells join the
+ * lock, and the landing date's window, holiday, and Sunday rules still apply. The
+ * request becomes cancelled while its original history stays unchanged.
  */
 final class CancelClassBatch
 {
@@ -291,8 +274,8 @@ final class CancelClassBatch
                     // is needed here: all validation finished before any write.
                     $span = $target['span'];
 
-                    // the junction receipt's ids, captured BEFORE the release
-                    // deletes them — the audit must name what it removed
+                    // Capture the link IDs before the release deletes them, so the
+                    // audit can name them.
                     $junctionSlotIds = ReplacementRequestSlot::query()
                         ->where('replacement_request_id', (int) $request->id)
                         ->orderBy('time_slot_id')
@@ -304,9 +287,8 @@ final class CancelClassBatch
                     $attachedRelease = [];
 
                     (new ReleaseRequestSlots)($request, false, function (TimeSlot $slot) use (&$attachedRelease): void {
-                        // the model still holds the PRE-flip row, so the receipt
-                        // states the truth: the ACTUAL old state and the owner
-                        // pointer the flip cleared
+                        // Record the row as it was before the update: its old state
+                        // and the owner it released.
                         $attachedRelease[] = [
                             'slot_id' => (int) $slot->id,
                             'week_number' => (int) $slot->week_number,
@@ -442,9 +424,8 @@ final class CancelClassBatch
                     if ($request !== null) {
                         $oldStatus = (string) $request->status;
 
-                        // the junction receipt's ids, captured BEFORE the
-                        // release deletes them — the audit must name what it
-                        // removed
+                        // Capture the link IDs before the release deletes them, so
+                        // the audit can name them.
                         $junctionSlotIds = ReplacementRequestSlot::query()
                             ->where('replacement_request_id', (int) $request->id)
                             ->orderBy('time_slot_id')
@@ -456,10 +437,8 @@ final class CancelClassBatch
                         $attachedRelease = [];
 
                         (new ReleaseRequestSlots)($request, false, function (TimeSlot $slot) use (&$attachedRelease): void {
-                            // the model still holds the PRE-flip row (the flip
-                            // is a version-checked raw UPDATE), so the receipt
-                            // states the truth: the ACTUAL old state and the
-                            // owner pointer the flip cleared
+                            // Record the row as it was before the update: its old
+                            // state and the owner it released.
                             $attachedRelease[] = [
                                 'slot_id' => (int) $slot->id,
                                 'week_number' => (int) $slot->week_number,
@@ -514,7 +493,7 @@ final class CancelClassBatch
                         'reason' => $reason,
                     ]);
 
-                    // the original cells: available/protected cells ride the receipt as no-ops
+                    // Available and protected cells stay unchanged.
                     $receipt = (new ReleaseOriginalOccurrenceSlots)($plan);
 
                     $details['original_release'] = [
@@ -660,15 +639,14 @@ final class CancelClassBatch
     }
 
     /**
-     * EVERY approved-target gate (D2), usable both as preflight and FRESH under
-     * the locks: owner (request + source session), Approved state, active
-     * semester (request + source), valid source week, the submitted LANDING
-     * coordinate matching the validated mapper span, the FULL proven claim
-     * (junction receipt or legacy anchor/span fallback), and the landing date's
-     * window/holiday/Sunday gates — the approved path ALWAYS enforces the
-     * window on the server, single cancellation included. NO duplicate-exception
-     * check ever runs here: the source history of an approved replacement is
-     * immutable and must not refuse its landing cancellation.
+     * Check an approved target before the batch runs and again under the locks.
+     * Verifies ownership of the request and its original class, the approved
+     * state, the active semester and source week, the landing coordinate against
+     * the request's span, the full claim, and the landing date's notice, holiday,
+     * and Sunday rules.
+     *
+     * No exception check runs here: an approved replacement's original history
+     * must not block cancelling its landing.
      *
      * @return array{ok: false, refused: string, hint: string, cancelled: array<int, array<string, mixed>>, requestsClosed: int}|null
      */
@@ -736,8 +714,8 @@ final class CancelClassBatch
     }
 
     /**
-     * The server display facts EVERY receipt carries (D3) — from the models,
-     * never from posted display strings.
+     * The display facts every receipt carries, read from the models rather than
+     * from posted text.
      *
      * @return array{start: string, end: string, code: string, type: string, venue: string, cohorts: list<string>}
      */

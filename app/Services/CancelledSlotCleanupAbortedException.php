@@ -5,13 +5,10 @@ namespace App\Services;
 use RuntimeException;
 
 /**
- * The cleanup apply was ABORTED before any lasting write (SDD
- * cancelled-slot-reuse, design D9, spec S28): a scoped ownership input
- * changed since the approved plan, a planned identity went missing, the
- * fingerprint drifted, the target moved or a planned release lost its
- * before-state race. The caller's transaction rolls back — an aborted plan
- * never leaves a partial change and always requires a fresh dry-run and a
- * new approval.
+ * The apply stopped before writing anything. A scoped input changed since the plan
+ * was approved, a planned row vanished, the fingerprint drifted, the target moved,
+ * or a cell lost its before-state race. The caller rolls back, so an aborted plan
+ * leaves no partial change and needs a fresh dry run and approval.
  */
 final class CancelledSlotCleanupAbortedException extends RuntimeException
 {

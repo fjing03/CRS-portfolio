@@ -1,24 +1,22 @@
-{{-- Filters row + panel frame (SDD filters-button, 2026-11-15) — usage:
+{{-- Filters row and panel frame. Usage:
     @include('partials.ui-filter-panel', [
-        'filtersCount' => true,                                // false = no #resultCount (student page)
+        'filtersCount' => true,               // false = no count pill (student page)
         'filtersCountTip' => 'Classes matching the current filters',
-        'filtersReset' => true,                                // staff pages only
+        'filtersReset' => true,               // staff pages only
         'filtersResetOnclick' => 'resetAllFilters()',
         'filtersResetTip' => 'Reset all filters to DEFAULT',
     ])
 
-    This partial emits TWO things and owns neither of the page's controls:
+    This partial emits two things and owns neither control:
 
-    1. the filters row (#filtersRow) — the Filters button, the chip bar and the count
-       pill. The button stays hidden until the module adds `.filters-ready` to <html>
-       (design §2), so a page whose JS never runs shows today's toolbar inline.
-    2. the panel frame (#filtersOverlay > #filtersPanel) — head + an EMPTY body.
-       The page's own `.toolbar` is MOVED into #filtersPanelBody by FiltersPanel
-       (design §1–2): moved, never rebuilt, so every control id and listener survives.
+    1. the filters row: the Filters button, the chip bar, and the count pill. The
+       button stays hidden until the module marks the page ready, so a page whose
+       script never runs shows the plain toolbar.
+    2. the panel frame with an empty body. The page's own toolbar is moved into it,
+       never rebuilt, so every control id and listener survives.
 
-    #filterChips and #resultCount keep their ids (and classes) because the pages' own
-    JS writes into them — the chip repaint and updateResultCount() keep working.
---}}
+    The chip bar and count keep their ids because the page's own script writes into
+    them. --}}
 @php
     $filtersCount = $filtersCount ?? true;
     $filtersCountTip = $filtersCountTip ?? 'Rows matching the current filters';

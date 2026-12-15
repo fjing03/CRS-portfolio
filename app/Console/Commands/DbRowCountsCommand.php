@@ -9,14 +9,13 @@ use RuntimeException;
 use function ksort;
 
 /**
- * crs:db-row-counts — the standing "records-intact" gate (SDD change
- * import-real-schedule-records, design §7; spec records-intact-gate R1–R3).
+ * crs:db-row-counts: print each table's row count as a check that records are
+ * intact.
  *
- * Enumerates every base table in the public schema from information_schema
- * (self-proving on schema drift — no hardcoded list, D11) and prints
- * table<TAB>rows, alphabetical. Read-only (R2.3); non-zero exit on any
- * failure (R2.2). The importer's final step reuses rowCounts() — one
- * implementation, no duplicated SQL (R3.1).
+ * Reads every base table in the public schema from information_schema, so a new
+ * or renamed table shows up without editing a list. Output is one `table<TAB>rows`
+ * line per table, alphabetically. Read-only, and a non-zero exit on failure. The
+ * importer's final step reuses the same reader.
  */
 class DbRowCountsCommand extends Command
 {

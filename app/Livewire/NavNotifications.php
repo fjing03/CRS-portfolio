@@ -20,46 +20,25 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 /**
- * The notifications island (SDD notifications-real-bridge): ONE component,
- * TWO mounts (design D2) —
- *   island 'bell'  → the unread TOTAL badge (the updateNotifHeaderState law)
- *   island 'panel' → the WHOLE panel body server-side (the head pill + the
- *                    mark-all visibility + the filter + the list + the caught-up
- *                    swap), from the SAME unread total.
- * Both `wire:poll.10s` (updates without a page refresh — the user's ruling);
- * the read path stays the durable POST (D3) — the rows are NATIVE anchors.
- * ONE FEED (notif-unified-feed — the user's 2026-10-29 ruling, superseding
- * D2's AD-2 page-category tabs): the panel shows the RECIPIENT-WIDE feed on
- * every page — same rows, order and badge everywhere. The lifecycle law:
- * rows never delete; an inactive link target renders the row disabled + the
- * user's tooltip.
+ * The notification island, mounted twice: the bell shows the unread count, and
+ * the panel renders its own body from the same count. Both poll every 10 seconds,
+ * so new rows appear without a page reload, while marking a row read still posts
+ * to the server. Rows are real links.
  *
- * notif-manage-hide (2026-11-02, the user's approved design): the complaint
- * "the panel accumulates everything forever" now has a TIDY-UP path that keeps
- * the never-delete law intact — HIDING is a soft, reversible flag
- * (`notifications.hidden_at`, stamped on hide / cleared on unhide; NO row is
- * ever deleted, no destructive copy anywhere). The gate is the EXACT
- * COMPLEMENT of the badge predicate — hideable ⇔ `read_at !== null ||
- * inactive_reason !== null` — so a hidden row can never be badge-counted by
- * construction, and `render()`'s badge block stays untouched. The gate is
- * PHP-derived (`inactive_reason` is not a column), therefore every posted id
- * is RE-VALIDATED server-side in hideSelected(): the client's ticks are a
- * proposal, never an authority.
+ * Both mounts share one feed: the same rows, order, and badge on every page. Rows
+ * are never deleted. When a row's target is no longer open, it renders disabled
+ * with the reason in its tooltip.
  *
- * SDD notif-new-request-ux (design §1/§2/§4): `submitted` rows (and,
- * deliberately, `awaiting` reminders — the D2 side-effect) compose
- * SERVER-SIDE per render; the inactive classifier classifies the REASON
- * (first-match cancelled > approved > rejected), not a boolean — a
- * decided SUBMITTED row renders inactive (the real-bridge D4
- * links-stay-alive law OVERTURNED for `submitted` rows), while non-submitted
- * request-linked rows stay in notif-click-highlight's both-clickable law.
- * READING is not a decision (the user's 2026-11-04 ruling): a read row of a
- * still-pending request stays ACTIVE and composed, so `read` is no longer an
- * inactive reason (the old D15 read arm is retired).
- * read_at is never stamped by the display path; the badge = the BATCH-DERIVED
- * actionable unread (the standalone COUNT query is gone — D5) and the
- * composer NEVER runs a per-row span()/Venue::find/Semester::find
- * (the ONE-`replacement_requests`-query law, test :253-274).
+ * Hiding a row is a reversible flag, not a delete: hiding sets a timestamp and
+ * unhiding clears it. Only read or inactive rows can be hidden, so a hidden row
+ * can never be counted by the badge. The server re-checks every posted ID,
+ * because the page's selection is only a request.
+ *
+ * Rows about a submitted request are composed on the server each render, and an
+ * inactive row is classified by its first matching reason: cancelled, then
+ * approved, then rejected. Reading a still-pending request does not make the row
+ * inactive. The badge comes from one batched read, and composing a row never
+ * runs its own span, venue, or semester query.
  */
 class NavNotifications extends Component
 {
@@ -87,12 +66,9 @@ class NavNotifications extends Component
     /** The unread-only toggle (server-owned so the poll re-render preserves it). */
     public bool $unreadOnly = true;
 
-    /** The active-only toggle (SDD-waived UI request, 2026-11-01; meaning
-     *  clarified by the user 2026-11-04): "active" = **the request has not been
-     *  decided yet**. It hides exactly the rows the inactive classifier flags
-     *  (cancelled / approved / rejected, or the legacy D4 disabled edge) — NOT
-     *  the ones you have merely read, which stay visible because reading a
-     *  pending request leaves it pending. Never the badge. */
+    /** The active-only toggle: active means the request has not been decided yet.
+     *  It hides exactly the rows the inactive classifier flags, not the ones you
+     *  have merely read, and never affects the badge. */
     /* 2026-11-05 (user): the panel opens with "Active only" ON — the feed shows
        what still needs the reader, and the decided/inactive rows are one toggle
        away. `unreadOnly` is already true by default, so the opening view is
@@ -455,16 +431,9 @@ class NavNotifications extends Component
     }
 
     /**
-     * The lifecycle batch-resolve (round-2 🟡 N+1 law: NEVER a per-row find()
-     * on a 10 s poll) — extended per SDD notif-new-request-ux §1/§2:
-     *   - ONE `replacement_requests` batch whereIn + the eager loads
-     *     (class_sessions/modules/users/lecturers/time_slots/venues only —
-     *     the ONE-QUERY law unbroken);
-     *   - ONE span join via the mapper's spansForRequests + the venue /
-     *     semester batches — the composer NEVER runs a per-row span(),
-     *     Venue::find, Semester::find or replacementStrings;
-     *   - per-row `_display` attach for `submitted` rows (the composer) and
-     *     `_inactive_reason` for the classified family.
+     * Resolve the rows' requests in batches, never per row on a 10-second poll.
+     * One request query, plus one span join and the venue and semester reads.
+     * Each row gets its display facts, or its inactive reason.
      *
      * @param  Collection<int, Notification>  $rows
      * @return Collection<int, Notification>
@@ -580,21 +549,19 @@ class NavNotifications extends Component
            `Cancelled Class Schedule` line can date itself without a second query */
         $sessions = $this->classSessionsFor($rows);
         $semesters = $this->semestersFor($requests, $sessions);
-        /* the reason law (user 2026-11-06, option A): a public holiday wins over
-           the exception enum the approval flow stamps. ONE batch per render. */
+        /* A public holiday wins over the reason an approval flow stamps, and the
+           holidays load in one batch per render. */
         $holidays = $this->holidayMap($semesters);
 
         /* Legacy anchor fallback shape (design §3): a request with NO
          * junction rows composes from the LOADED replacementTimeSlot — the
          * eager `replacementTimeSlot.venue` never lazy-loads on the poll.
          *
-         * SDD replacement-span-persistence (user report 2026-11-07, request
-         * #38): this closure used to hard-code `count = 1`, i.e. it repeated
-         * `spanFromAnchor()`'s old assumption in a SECOND copy — so a rejected
-         * 2-hour proposal told the reader `11:00 AM ~ 11:30 AM` even after the
-         * request began storing its width. It is now a delegate, so the
-         * notification tip, the PL queue and My Replacements can never
-         * disagree about how long a decided proposal was. No query: the
+         * This closure used to assume a single half-hour cell, so a rejected
+         * two-hour proposal read as 30 minutes even after requests began storing
+         * their width. It now delegates, so the notification tip, the queue, and
+         * My Replacements cannot disagree about how long a proposal was. No
+         * query: the
          * mapper only reads the loaded relation + the stored width. */
         $mapper = app(ReplacementRequestMapper::class);
         $anchorSpan = static fn (ReplacementRequest $request): ?array => $mapper->spanFromAnchor(

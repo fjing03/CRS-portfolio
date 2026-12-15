@@ -14,8 +14,8 @@ class LoginResponse implements LoginResponseContract
         $user = Auth::user();
 
         if ($user) {
-            // SDD login-access-403 (2026-11-07): the role → default page map lives
-            // in ONE place (it is also the 403 page's "Go Back" target).
+            // Each role's landing page comes from one place, which is also the 403
+            // page's back target.
             return redirect(DefaultPage::for($user));
         }
 

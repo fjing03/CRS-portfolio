@@ -383,9 +383,7 @@
             padding: 2px 8px;
             border-radius: var(--radius-lg);
         }
-        /* SDD rearrangement-toolbar-tooltips Batch 2 (req 3b): the cohort
-           tag inside the slot label — the users icon + the short names,
-           theme tokens only */
+        /* The cohort tag in the slot label: users icon plus short names. */
         .slot-dd-item-cohort {
             display: inline-flex;
             align-items: center;
@@ -625,7 +623,7 @@
             border-color: var(--color-primary);
         }
 
-        /* SDD summary-card-click-navigate: the clickable-card affordance */
+        /* The summary cards are clickable. */
         .sel-summary-card { cursor: pointer; }
         .sel-summary-card:focus-visible {
             outline: 2px solid var(--color-primary);
@@ -983,14 +981,10 @@
             display: none;
         }
 
-        /* ───── SDD arrangement-mobile-day-view T06: responsive relocation shell ─────
-           ONE matchMedia owner in public/js/arrangement-mobile.js adds
-           `body.arrangement-mobile-mode` and moves the existing controls into the
-           mobile partial. These rules only (a) keep the mobile root hidden until
-           that activation, (b) defensively hide the now-empty desktop hosts while
-           the mode class is on, and (c) make the moved originals simple/full-width.
-           Full mobile composition, sticky clusters, 44px geometry and safe areas
-           are T14's scope; desktop rules above are untouched. Colors: none added. */
+        /* Mobile layout: the browser sets `body.arrangement-mobile-mode` and
+           moves the controls into the mobile partial. These rules hide the mobile
+           root until then, hide the empty desktop hosts, and let the moved
+           originals run full width. Desktop rules stay unchanged. */
         #arrangementMobile,
         #arrangementMobile[hidden] {
             display: none;
@@ -1448,12 +1442,8 @@
                 font-style: italic;
             }
 
-            /* ───── SDD arrangement-mobile-day-view T12: saved-summary bar ─────
-               The action bar (summary + the relocated original Submit) stays
-               visible while the page scrolls, with safe-area padding and enough
-               reserved page-end space that content is never hidden behind it.
-               T14 replaces this with measured insets/full geometry; colours are
-               theme tokens only and no shared CSS is changed. */
+            /* The action bar stays visible while the page scrolls, with room
+               reserved at the end so content is never hidden behind it. */
             #arrangementMobile {
                 padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
             }
@@ -1522,10 +1512,8 @@
             #arrangementMobile .arrangement-mobile-info-entry:first-child {
                 margin-top: 0 !important;
             }
-            /* ───── SDD arrangement-mobile-day-view T13: stable keyboard focus ─────
-               One visually hidden polite live region and a visible focus ring
-               for every mobile control. No geometry change: T14 keeps the 44px
-               targets, sticky clusters and measured insets. */
+            /* One hidden live region for announcements, plus a visible focus ring
+               on every mobile control. */
             #arrangementMobile .arrangement-mobile-live {
                 position: absolute;
                 width: 1px;
@@ -1546,14 +1534,10 @@
                 outline-offset: 2px;
             }
 
-            /* ───── SDD arrangement-mobile-day-view T14: sticky/header/safe-area
-               composition ─────
-               Page-local only (body.arrangement-mobile-mode, inside the 768px
-               query). The header returns to document flow, one control cluster
-               sticks, the saved bar is fixed, and the MEASURED sticky/bar heights
-               (set on <body> by arrangement-mobile.js) drive the page inset, the
-               row scroll-margin and the page-local toast offset. Desktop rules
-               above are untouched; colours/radii come from theme tokens only. */
+            /* Mobile composition inside the 768px query: the header returns to
+               normal flow, one control group sticks, the saved bar is fixed, and
+               the heights the script measures drive the page inset and the toast
+               offset. Desktop rules stay unchanged. */
             body.arrangement-mobile-mode .app-container {
                 padding-top: 0;
             }
@@ -2501,10 +2485,8 @@
 
 @endsection
 
-{{-- Real-data bridge (SDD wire-backend-into-refactored-ui): the mock
-     template runs UNCHANGED below except for the documented one-line
-     patches marked 'BRIDGE PATCH'. PAGE_DATA carries the mock's exact
-     data shapes, derived from the real DB. --}}
+{{-- The mock template stays below, unchanged apart from the marked bridge
+     patches. PAGE_DATA supplies its shapes from the database. --}}
 <div class="lw-page ra-arrangement">
     @include('partials.page-data-script', ['payload' => $payload])
     <div class="top-bar">
@@ -2927,10 +2909,8 @@
         /* week-keyed: real slot states are week-specific — the mock's
            single-semester map becomes [weekIdx][venueCode] (cellRender
            lookup patched below) */
-        /* SDD occupied-cell-explanations (the payload gate's dictionary
-           fallback): the grid rows' 4th key carries INDICES into the
-           deduped block-text library — one copy of every holder block,
-           no per-row duplication. */
+        /* The grid rows carry indexes into the shared block-text library, so each
+           holder block is stored once. */
         MockData.holderTexts = window.PAGE_DATA.holderTexts || [];
         MockData.venueSlots = window.PAGE_DATA.venueSlotsByWeek;
         /* D4 rule 1 — the engine's busy vectors + ineligible venues, so the
@@ -2938,10 +2918,7 @@
         MockData.busyByWeek = window.PAGE_DATA.busyByWeek;
         MockData.blockedVenues = window.PAGE_DATA.blockedVenues;
         MockData.mockNow = null; /* real clock — the demo anchor is mock-era only */
-        // Max selectable slots — the BUDGET flexes to the CURRENT occurrence's
-        // own span (SDD selection-budget-original-duration, the user law
-        // 2026-10-24: ONE occurrence-length slot total — the boot default 4 is
-        // the no-occurrence plain landing's placeholder only).
+        // The selection budget follows the current occurrence's own length.
         let MAX_SELECTION = 4;
         /* the size of ONE block (slots) — follows the committed occurrence's
            duration; the BUDGET (MAX_SELECTION) flexes with it at every
@@ -2952,8 +2929,7 @@
            (recent/first-option) must NOT resize the block away
            from it — only an explicit user pick in the slot panel may. */
         let urlSpanLocked = false;
-        /* SDD arrange-intent-session-choice: the honest five-branch cause of the
-           booking banner (renderBookingIntent) + the fallback prefill state. */
+        /* The booking banner's five honest causes, plus the fallback prefill. */
         let intentReason = '';           // '' | 'in-the-way' | 'too-soon' | 'held' | 'span' | 'type'
         let fallbackAttribution = null;  // {module, type, venue} — consumed by the intent toast
         let intentFallbackNoMatch = false; // fallback armed and found NOTHING compatible
@@ -3779,9 +3755,7 @@
                 card.className = 'sel-summary-card';
                 card.dataset.venue = b.venue;
                 card.dataset.week = b.weekIdx;
-                /* SDD summary-card-click-navigate: the card is a hop button
-                   (the × keeps its own onclick + its own tip; the card's
-                   click early-returns on the ×). */
+                /* The card navigates; the remove button keeps its own click. */
                 card.setAttribute('data-tip', 'Click to Go to This Selected Slot on the Timetable.');
                 card.setAttribute('tabindex', '0');
                 card.setAttribute('role', 'button');
@@ -3940,9 +3914,8 @@
             if (!body) body = document.getElementById('tableBody');
             // Remove existing event-block
             body.querySelectorAll('.event-selection').forEach(el => el.remove());
-            /* matching predicate: strips ONLY the has-selection hints the
-               setter above put on .cell-available — holder tips survive
-               selections (SDD selection-wipe-spares-holder-tips). */
+            /* Remove only the selection hints this code added, so holder tips
+               survive a new selection. */
             body.querySelectorAll('.cell-content.cell-available[data-tip]').forEach(c => c.removeAttribute('data-tip'));
             // Reset colSpan and display on all cells
             if (selectedBlock) {
@@ -4047,30 +4020,23 @@
             previewRange = null;
         }
 
-        /* SDD arrangement-slot-ownership-legend (2026-11-06): the cell's ONE
-           classification, from the two arms together. Colour = state
-           (amber = a pending reservation, red = a conflict), border =
-           ownership (3px = yours, none = others'). Pure, exported on
-           window, and exercised directly by the browser receipt.
+        /* Classify each cell from both sources: colour is the state (amber for a
+           pending reservation, red for a conflict) and border thickness is
+           ownership (3px for yours).
 
-           Precedence — deliberately counter-intuitive in two places:
-             1. own pending   (grid status 3, or a pending row with mine)
-             2. others' pending (grid status 4, or a pending row without mine)
-             3. own conflict  (any non-pending row with mine)
-             4. any other block (engineBlocked, or grid status 1)
-           Rules 1–2 decide the AMBER family and rule 3 the RED one, so a
-           cell that is both my class and someone's pending is amber, and a
-           red cell is 3px if ANY blocking row is mine — the rule asks "is
-           any row mine?", never "is any row not mine?". A missing 6th key
-           is not "others'" (it falls through to rule 4). */
-        /* SDD arrangement-cell-state-labels (user 2026-11-07, answers 1A 2A 3A):
-             ONE state resolver answers BOTH questions — the cell's class and the
-           words it shows on hover. The words name the REASON, from data only:
-           `mine` says the block is on your own calendar; the 7th tuple key
-           `arms` says which calendar produced the row ('own'|'cohort'); the grid
-           payload's status 1 says the ROOM is taken. Nothing parses a holder
-           string. A missing 7th key (a stale tuple) simply yields no cohort arm,
-           which is the old behaviour. */
+           Precedence, in order:
+             1. your own pending
+             2. someone else's pending
+             3. your own conflict
+             4. any other block
+
+           A cell that is both your class and someone's pending reads amber, and a
+           red cell is thick if any blocking row is yours. A missing ownership key
+           falls through to rule 4. */
+        /* One resolver answers both the cell's class and the words it shows on
+           hover. The words state the reason from data: whether the block is on
+           your calendar, which calendar produced the row, and whether the room is
+           taken. Nothing parses a holder string. */
         function classifyState(facts) {
             const matches = Array.isArray(facts.engineMatches) ? facts.engineMatches : [];
             const mine = function (b) { return b[5] === true; };
@@ -4127,9 +4093,8 @@
             clearPreview(); /* a rebuild invalidates any open hover preview */
             const days = getDays();
 
-            /* F-9 (round-2): venue-parity accessible bookable cell — focusable,
-               announced, keyboard-operable; keyboard focus gets the same block
-               preview mouse users get on hover. */
+            /* Bookable cells are focusable and keyboard-operable, and keyboard
+               focus shows the same preview as hover. */
             function setupAvailableCell(div, di, hi) {
                 div.tabIndex = 0;
                 div.setAttribute('role', 'button');
@@ -4158,15 +4123,9 @@
                     const venueData = (venueSlotData[weekNav.currentWeek] || {})[currentVenue] || [];
                     const cellData = venueData.find(d => d[0] === di && d[1] === hi);
 
-                    /* BRIDGE PATCH (the frozen SDD's D4 rule 1): cells the engine's
-                       busy vectors exclude — this class's lecturer/cohorts are
-                       already in class that half-hour (cancelled classes freed by
-                       class_exceptions) — and venues ineligible for the session's
-                       type/headcount (engine Vector 4) render occupied, exactly
-                       like the cell-state table mandates. The mock never needed
-                       it (its data had no real conflicts); without it the grid
-                       offers cells the server's FR 4.3–4.7 pre-check then
-                       refuses — the "free cell → conflict popup" trap. */
+                    /* Cells the engine excludes (lecturer or cohorts already in
+                       class) and venues the session cannot use render occupied, so
+                       the grid never offers a cell the server would refuse. */
                     /* vectors are keyed per SESSION (occurrence-grain) — the
                        L/T/P occurrences of one module have different cohort
                        sets; fall back to the code key only for legacy data */
@@ -4182,32 +4141,14 @@
                        — currently amputated at the label arms. REMOVE AFTER THE
                        FINAL VIVA (delete both tip attaches here; the payload's
                        4th keys stay harmless). */
-                    /* SDD makeup-busy-vector round 2: the busy-vector cells
-                       distinguish the PENDING make-up rows (the 5th tuple =
-                       the status kind, null for the class-side rows). The
-                       SAFE rank: any non-pending matcher wins `occupied`
-                       (a pending + an approved overlap in the same half-hour
-                       still renders amber→red correctly the other way);
-                       all-pending = `cell-pending` (the tertiary-container
-                       await family — the same-name-same-color canon). */
+                    /* Distinguish pending make-ups from classes: a non-pending
+                       match reads occupied, and all-pending reads as pending. */
                     const engineMatches = busyRanges.filter(b => b[0] === di && hi >= b[1] && hi < b[2]);
-                    /* SDD tidy-arrangement-cell-tooltips (2026-10-27, the
-                       user-approved format): the wall-of-text tooltip becomes
-                       a conflict-state header + ONE readable block per
-                       blocking class, sorted by room code. The aria stays
-                       ONE flat line (screen readers) with the existing
-                       'Pending — '/'Occupied by ' prefix and the ' / '
-                       block join. The TEMP-HOLDER-LABEL feature stays (the
-                       viva directive — the format is what changes). */
-                    /* SDD tidy-arrangement-cell-tooltips round 3 (the
-                       user's add): EACH block carries a why-subtitle —
-                       ['👤 Your conflict', '🏛 Venue conflict',
-                         '👥 Student Conflict'] — the three independent
-                       checks named (the makeup-busy-vector ruling: the
-                       creator's own calendar / the viewed venue / the
-                       shared cohorts). Client-side parse: the room line,
-                       the 'You — ' ownership marker, the cohort-line
-                       intersection with courseCtx()'s cohorts. */
+                    /* One header, then one line per blocking class sorted by room,
+                       instead of a single long tooltip. Screen readers still get one
+                       flat line. */
+                    /* Each block also says why: your conflict, the venue, or the
+                       students. These are the three independent checks. */
                     const normCohort = (x) => (x || '').replace(/\s+/g, '');
                     const renderHolderTip = function (matches) {
                         const blocks = matches.map(b => b[3]).filter(Boolean);
@@ -4265,14 +4206,9 @@
                     if (isSunday || day.holiday) {
                         div.className += day.holiday ? ' cell-ph' : ' cell-sun';
                     } else {
-                        /* SDD arrangement-slot-ownership-legend (2026-11-06):
-                           ONE classification per cell. Before this, the engine
-                           arm and the grid arm each chose a class on their own
-                           and the engine arm won by being checked first — so
-                           another staff member's pending (which reaches the
-                           cohort vector ownerless) painted the "Pending (You)"
-                           amber. Ownership is now data (the tuple's 6th key /
-                           the grid's status 3-vs-4) and one resolver decides. */
+                        /* One classification per cell. Without it, the engine arm
+                           ran first and painted another lecturer's pending block as
+                           yours. Ownership is now data, and one resolver decides. */
                         const gridStatus = cellData ? cellData[2] : null;
                         const cellFacts = {
                             gridStatus: gridStatus,
@@ -4289,17 +4225,10 @@
                         if (engineMatches.some(function (b) { return !!b[3]; })) {
                             attachHolder();
                         } else if (cellData) {
-                            /* SDD occupied-cell-explanations round (the grid arm
-                               rides the SAME renderer as the engine arm): the
-                               payload's 4th key is an ARRAY of INDICES into the
-                               deduped holder-text library (the payload gate's
-                               dictionary fallback) — resolve each to its block
-                               string, then build one pseudo-match per element in
-                               the engine arm's exact tuple shape and call the
-                               unchanged renderHolderTip (header count, why-tags,
-                               flat aria all parse per BLOCK). statusKind governs
-                               the TIP ONLY: grid 1 (occupied) → null; grid 3/4
-                               (pending families) → 'pending'. */
+                            /* Grid cells use the same tooltip renderer as engine
+                               blocks: resolve the stored indexes to block text, then
+                               build one pseudo-match per block. The status only
+                               affects the tooltip. */
                             const holderTexts = (typeof MockData !== 'undefined' && MockData.holderTexts) || window.PAGE_DATA.holderTexts || [];
                             const gridHolderMatches = Array.isArray(cellData[3]) && cellData[3].length
                                 ? cellData[3].map(id => [di, hi, hi + 1, holderTexts[id] || '', cellData[2] === 1 ? null : 'pending'])
@@ -4355,14 +4284,10 @@
                         } else if (ownershipClass) {
                             div.className += ' ' + ownershipClass;
 
-                            /* SDD arrangement-cell-state-labels D4: the hover
-                               words are a REAL element, so the two-line labels
-                               work (`<br>`) and the CSS `::after` overlay is
-                               retired exactly here (see theme.css). */
+                            /* A real element holds the hover words, so a two-line
+                               label works without the CSS overlay. */
                             const stateLabel = document.createElement('span');
-                            /* ⛔ PERMANENT (user 2026-11-10): the occupied cell's
-                               hover label STAYS — the old "remove before the viva"
-                               request is revoked (see theme.css's note). */
+                            /* Permanent: keep the hover label on occupied cells. */
                             stateLabel.className = 'cell-state-label';
                             stateLabel.innerHTML = cellStateLabel(cellFacts);
                             div.appendChild(stateLabel);
@@ -4436,10 +4361,8 @@
         function onVenueChange() {
             if (revertingChange) return;
             const newVenue = venueDropdown ? venueDropdown.getSelected() : 'B103';
-            /* SDD arrangement-clear-guards-cross-week (BUG-08): the guard widens
-               from the pointer to the leave-guard family — after a week hop the
-               pointer IS null while the store holds the selection; the pointer-
-               only test let the change through silently (the user's live report). */
+            /* After a week change the pointer is null while the store still holds a
+               selection, so the guard checks the store, not just the pointer. */
             if ((selectedBlock || getGlobalTotal() > 0) && newVenue !== currentVenue) {
                 showConfirmModal(
                     'Change <span class="warn-keyword">Venue</span>?',
@@ -4576,11 +4499,8 @@
         }
 
         function confirmChangeWithSelection(actionLabel, proceedFn, cancelFn) {
-            /* SDD arrangement-clear-guards-cross-week (review R1 blocker 1):
-               the early-out widens with the SAME formula the guards widened
-               with — post-hop selectedBlock IS null while the store holds the
-               selection; the pointer-only early-out reeled through silently
-               and the subject/slot modals NEVER opened. */
+            /* Same check as the guards: a week change leaves the pointer null while
+               the store holds a selection, so the early return must test both. */
             if (!selectedBlock && getGlobalTotal() === 0) { proceedFn(); return; }
             /* 2026-10-24 user decision: the title NAMES the trigger (the "Change
                Venue?" family), not the shared "Clear Current Selection?" —
@@ -5069,7 +4989,7 @@
         });
 
         function navigateHome() {
-            /* R-3 (round-3): same role-home rule as the shell — was hardcoded '/' */
+            /* Each role lands on its own home page. */
             navigateTo(window.PAGE_HOME || '/');
         }
 
@@ -5311,17 +5231,13 @@
                pinned session's duration) — renderTitleSummary's to12h/add30min
                path reads anchorSlot.end, and a missing field would crash the
                boot mid-render (Add 30 undefined — user land-57 verify) */
-            // OUT of the cap family (user-frozen round-2 🟡3): the banner's
-            // anchor derives the ORIGINAL class's true length (display-only) —
-            // altering it would make the banner lie about non-FOCS originals.
+            // The banner shows the original class's real length; shortening it
+            // would misreport the class.
             const spanSlots = Math.min(Math.max(Math.round((pinned.duration || 0.5) * 2), 1), 8);
             return {
                 week: wk,
-                // SDD rearrangement-toolbar-tooltips: the anchor now carries
-                // the real type letter (pinnedSession payload) + numeric day
-                // (slotDayNames index space, same as weekData days) so the
-                // trigger tip renders the FULL honest slot — fail-open stays
-                // only for a genuinely empty session_type.
+                // The anchor carries the real type letter and numeric day so the
+                // trigger tip names the whole slot. An empty type still fails open.
                 type: String(pinned.type || ''),
                 day: Number(urlParams.day),
                 weekdayName: (window.weekData && dayData && dayData.abbr) || '',
@@ -5332,31 +5248,21 @@
             };
         }
 
-        /* SDD slot-cancel-restores-session-anchor: the session-path anchor's
-           trigger writer — ONE place, slotTriggerLabel-format (the trigger's
-           shared format law). Returns false when no anchor stands (the
-           caller keeps its fallback). */
+        /* Write the session-path anchor's trigger in one place using the shared
+           label format. Returns false when no anchor stands. */
         function writeSlotTriggerFromAnchor() {
             const a = anchorSlotFromPinned();
             if (!a) return false;
             writeSlotTrigger(a);
-            /* the anchor carries the REAL type letter + numeric day from the
-               pinned session (SDD rearrangement-toolbar-tooltips) — the tip
-               renders fully; applySlotTip still fail-opens (tip removed) if
-               session_type came back empty (never fabricate a letter) */
+            /* The anchor carries the real type letter and numeric day from the
+               pinned session. An empty type removes the tip rather than invent a
+               letter. */
             applySlotTip(a);
-            /* SDD-WAIVED visual parity (user rule 2026-11-01, "is it possible
-               to skip sdd?" — waiver logged in doc + changelog): the session
-               arrival mirrors the anchor trigger + tooltip, but the
-               .slot-dd-item.selected class lives ONLY inside selectSlot()
-               — the boot mirror left all items unselected while the strip
-               already named the schedule (user bug report 2026-11-01, staff
-               9011 ?session=97&week=8). Toggle the matching item by FULL
-               identity (sessionId + 0-based week + day + start + venue —
-               never "index 0"); pure class toggle, NO state writes (no
-               selectSlot/selectedOriginalSlot/lastSlotIndex) so the pinned
-               pair + confirm-guard laws stay byte-identical. No match =
-               no toggle (fail-open, "Select a slot" state stands). */
+            /* Mirror the session arrival in the trigger and tooltip, and mark the
+               matching picker row as selected. Match on the full identity (session,
+               week, day, start, venue), never by index, and toggle the class only
+               without touching state, so the pinned pair and the confirm guard stay
+               as they are. No match leaves the placeholder. */
             if (currentCourse && urlParams.session) {
                 const liveSlots = extractSlotsForSubject(currentCourse.code);
                 const match = liveSlots.findIndex(s =>
@@ -5900,10 +5806,8 @@
             applySubjectTip(sel); /* rebuild resets the selection to "" -> tip cleared (fail-open) */
         }
 
-        /* SDD rearrangement-toolbar-tooltips: the subject dropdown's hover tip —
-           mirrors the CURRENT selection (option text holds "CODE — Name"; the
-           tip re-assembles with a plain hyphen per the spec's exact format).
-           Fail-open: empty/unknown selection -> the tip is REMOVED. */
+        /* The subject dropdown's tooltip mirrors the current selection. An empty
+           or unknown selection removes it. */
         function applySubjectTip(sel) {
             if (!sel) return;
             const opt = sel.selectedOptions && sel.selectedOptions[0];
@@ -5918,8 +5822,7 @@
             if (revertingChange) return;
             const code = document.getElementById('subjectSelector').value;
 
-            /* SDD arrangement-clear-guards-cross-week (BUG-08): same family as
-               the venue guard — cross-week store-aware. */
+            /* Like the venue guard, this one checks the cross-week store. */
             if ((selectedBlock || getGlobalTotal() > 0) && code !== lastSubject) {
                 confirmChangeWithSelection('course', function() {
                     lastSubject = code;
@@ -5980,11 +5883,9 @@
             occupiedWarningKey = null;
         });
 
-        /* SDD arrange-intent-session-choice (D3 item 7): fallback prefill.
-           Fires only on full-intent arrivals that BYPASSED the producer modal
-           (no ?session=) with no subject picked. Rules come from the PAGE_DATA
-           rule map + the enriched payload (no JS-hosted matrix). Never overrides
-           a manual pick; never armed for bare ?venue= deep links. */
+        /* Fallback prefill for an arrival that skipped the session picker with no
+           subject chosen. Rules come from the payload, never from JavaScript, and
+           a manual pick is never overridden. Bare venue links are not prefilled. */
         let fallbackArmed = false;
         function armIntentFallbackPrefill() {
             if (fallbackArmed) return;
@@ -6008,11 +5909,9 @@
                     /* conflicted-only (user amendment 2026-10-15): the candidate
                        must be one the system flagged for THIS intent week */
                     if (!window.PAGE_DATA.intentConflicts || !window.PAGE_DATA.intentConflicts[String(sid)]) return false;
-                    /* venue-restrictions-enforcement (design D3/D4): the ONE
-                       client matrix read replaces the hand-rolled base-rows
-                       + the repealed-B005 note — the fallback must offer a
-                       lab intent for a networking L/T session exactly when
-                       the modal + dropdown would. */
+                    /* One client-side rule read, the same as the picker's, so the
+                       fallback offers a lab for a networking class exactly when the
+                       picker would. */
                     if (!venueMatrixAllows(e.type, venueRaw, i.venue, m.code, e.cohortCodes || [])) return false;
                     if (i.hourIndex + (e.durationSlots || 1) > hours.length) return false; // day-end arithmetic
                     matched = { module: m, sessionId: sid, entry: e };
@@ -6043,11 +5942,8 @@
             urlSpanLocked = true;
             /* 2c — the pin bridge (the compatible occurrence, not the module's first) */
             window.pinnedOccurrence = { sessionId: Number(matched.sessionId), week: i.weekIndex + 1 };
-            /* 2d — reset the stale flags from the boot's own evaluateBookingFit
-               (they were set with the DEFAULT span BEFORE the fallback sized
-               BLOCK_SPAN — the round-1 🔴1/Consumordering fix), arm attribution,
-               bind via the subject path (onSubjectChange → applySubjectChange →
-               consumeBookingIntent — the boot's ONLY pick), staleness tail after. */
+            /* Clear the flags the boot set with the default width, then apply the
+               fallback width and bind the pick through the subject path. */
             intentNeedsManual = false;
             intentTooSoon = false;
             intentReason = '';
@@ -6251,8 +6147,7 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
             const i = pendingBookingIntent;
             intentNeedsManual = !canPlaceBlock(i.dayIndex, i.hourIndex);
             intentTooSoon = intentNeedsManual && isSlotTooSoon(weekData, i.weekIndex, i.dayIndex);
-            /* five-branch honest cause (design D3 item 4) — FIRST-true-wins in
-               the pinned precedence; helpers are additive (no canPlaceBlock change). */
+            /* The first matching cause wins, in the order set above. */
             intentReason = '';
             if (intentNeedsManual) {
                 const span = BLOCK_SPAN;
@@ -6320,16 +6215,9 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
             deselectBlock();
         }
 
-        /* SDD arrangement-clear-guards-cross-week (BUG-08, review R1 folded):
-           the clearing-change confirms fire on the CROSS-WEEK store
-           (selectedBlock || getGlobalTotal() > 0) — so their "Yes, Change"
-           proceed must discard the WHOLE store, not just the current-week
-           pointer (deselectBlock nulls selectedBlock AND writes the CURRENT
-           [venue:week] entry only; a foreign week's block survives = the
-           counter lies "4 of 4" over an empty grid, the BUG-06 disagreement
-           class). The clearAll() register (:2073) minus its confirm shell +
-           toast/undo — the confirm IS the explicit discard (2026-10-09 user
-           decision contract, already carried by the subject/slot proceeds). */
+        /* The clearing-change confirms check the cross-week store, so accepting
+           one discards the whole selection rather than the current week's pointer.
+           Otherwise another week's block survives and the count lies. */
         function discardAllSelections() {
             /* review R1 blocker 3 — the booking-intent SPENT-contract across
                the store map: the pointer-only capture misses the cross-week
@@ -6404,10 +6292,8 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
             flashTargetCell(block.dayIdx, block.startHour);
         }
 
-        /* SDD summary-card-click-navigate: the card hop onto the EXACT
-           slot — the auto-pin law's revertingChange pair bypasses the
-           venue-discard modal; the per-week memory restores the block
-           via the store on each rebuild. */
+        /* The card jumps to the exact slot without the venue-discard prompt; the
+           per-week memory restores the block when the grid rebuilds. */
         function navigateToSavedBlock(venueKey, weekIdx, block) {
             revertingChange = true;
             if (weekNav.currentWeek !== weekIdx) weekNav.selectWeek(weekIdx);
@@ -6507,7 +6393,7 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
             if (selectBlock(i.dayIndex, i.hourIndex)) {
                 if (fallbackAttribution) {
                     toast.show('Pre-selected ' + fallbackAttribution.module + ' (' + fallbackAttribution.type + ') — auto-picked because its sessions fit ' + fallbackAttribution.venue + '; change if needed.');
-                    fallbackAttribution = null; /* one-shot (design D3 item 5) */
+                    fallbackAttribution = null; /* one shot */
                 } else {
                     toast.show('Pre-selected from your venue booking — click the block to adjust.');
                 }
@@ -6624,32 +6510,12 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                The equal/no-target rebuild is skipped (phase 'auto-pin'): the tail's
                own buildTimetable already rendered. Pre-boot arrivals == untouched
                (window.__bootDone guard; the bridge's opts.auto fallback stays). */
-            /* arr-slot-original-venue-sync ROUND 3 (the user's bug report
-               2026-11-01, SDD-waived — waiver in the changelog): the POST-boot
-               subject switch must AUTO-COMMIT the matching conflict slot, not
-               only mirror it on the strip. ROOT CAUSE of the old
-               nothing-selected state: renderSlotPicker's tail
-               applyDefaultSlotSelection hits its BRANCH-1
-               (urlParams.code && day && start && originalVenue — the handoff
-               params PERSIST in the URL) designed for the BOOT, where
-               applyUrlParams's own branch performs the one pick — a POST-boot
-               subject switch has no later pick, so the picker rendered
-               UNSELECTED while the trigger/strip named the pinned conflict row
-               (the comment above already recorded "the auto-pin pick NEVER
-               reaches commitSlotSelection"). THE FIX: after the auto-pin
-               writes the pin, find the picker row that MATCHES the pin
-               (solver-identity: sessionId + week + day + start + venue, all
-               runtime — never hardcoded) and commit it through the EXISTING
-               machinery (selectSlot opts.auto — the same shape as every
-               default pick): the selected class, selectedOriginalSlot,
-               lastSlotIndex, the trigger/tip, the original-venue sync and the
-               URL truth ALL stay ONE writer. No-rows/missing-row falls back to
-               the old syncVenueFamily behaviour. The confirm guard cannot
-               fire: a user subject switch either early-outs (empty store) or
-               discards first (confirmChangeWithSelection → discardAllSelections
-               THEN applySubjectChange), so the store is already empty; an
-               identical re-pick rides the SDD-WAIVED same-slot identity guard
-               (no modal, byte-equal state). */
+            /* A subject switch after boot must commit the matching conflict slot,
+               not only show it. The URL parameters persist, so the picker's default
+               pick never runs again and the picker looked unselected. Find the row
+               matching the pin on its full identity and commit it through the normal
+               pick path, so one writer sets the selection, the trigger, the venue,
+               and the URL. With no matching row, fall back to the old sync. */
             if (window.__bootDone && firstConflictRow) {
                 const pinIdx = slots.findIndex(s =>
                     Number(s.sessionId) === Number(firstConflictRow.sessionId)
@@ -6669,22 +6535,14 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
             }
         }
 
-        /* venue law (SDD lt-venue-capacity-rule, user ruling 2026-10-19):
-           ONE rule map governs eligibility — Lecture Hall & Tutorial Rooms
-           admit L AND T (capacity-gated), labs stay P-only. This filter
-           reads `window.__ruleMap[ctx.type]` over the venue's RAW
-           `room_type` (the pay-what-you-are key; display `type` is only
-           shown). Fail-closed when the map is missing — a payload regression
-           must never re-open the law drift. (The B005 no-Diploma arm was
-           REPEALED 2026-10-27, SDD b005-diploma-allowed — deleting it only
-           widens the accept set; the fail-closed map guard stands.) */
-        /* venue-restrictions-enforcement (SDD design D4): the ONE client
-           matrix read mirroring the catalog's PHP gate (design D2) — ONE
-           formula, NO early-return chain that could bypass the venue deny
-           gates. Capacity is NOT part of this matrix (engine-side).
-           Programme identification: the ALPHA PREFIX of the stripped
-           compact cohort label ('DFT2 (S1) G1'-family — spacing stripped;
-           a distinct 'RAFS' extracts as RAFS: no prefix collisions). */
+        /* One rule map decides which venues fit: lecture halls and tutorial rooms
+           admit lectures and tutorials, and labs admit practicals, with capacity
+           checked separately. Read the venue's raw room type. A missing map
+           refuses, so a payload regression cannot reopen the old drift. */
+        /* The same rule read in the browser as on the server, as one formula with
+           no early return that could bypass a deny rule. Capacity is checked
+           elsewhere. The programme is the leading letters of the compact cohort
+           label. */
         function venueMatrixAllows(type, rawRoomType, venueCode, moduleCode, cohortCodes) {
             return ArrangementVenueRules.matrixAllows(window.__ruleMap, type, rawRoomType, venueCode, moduleCode, cohortCodes);
         }
@@ -6920,13 +6778,8 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
 
             if (!slots || slots.length === 0) {
                 picker.style.display = 'none';
-                /* the hidden-stale-panel quirk (the user's Item 1, SDD-waived
-                   2026-11-01): the return used to skip the panel clear, so the
-                   PREVIOUS subject's rows — INCLUDING their `.selected` class —
-                   survived hidden in the DOM. Clear the panel alongside hiding;
-                   the TRIGGER state stays untouched (the caller owns it:
-                   selectedOriginalSlot is already null at both call sites and
-                   writeSlotTriggerFromAnchor/placeholder run after). */
+                /* Clear the panel with the hide, so the previous subject's rows do
+                   not stay in the DOM. The trigger stays with the caller. */
                 panel.innerHTML = '';
                 return;
             }
@@ -6957,10 +6810,8 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                 const dateParts = slot.date.split(' ');
                 const shortDate = dateParts[1] + ' ' + dateParts[0];
                 const year = dateParts[2] || '';
-                /* SDD rearrangement-toolbar-tooltips Batch 2 (req 3b): the
-                   pinned session's cohorts ride the label — shortened to
-                   their first token ('DSF2 (S1) G1' → 'DSF2'), deduped,
-                   joined ' + ', ALL dynamic (never hardcoded). */
+                /* The pinned session's cohorts join the label, shortened to their
+                   first token, deduplicated, and joined with a plus. */
                 const course = (MockData.courses || []).find(function(c) { return c.code === slot.code; });
                 const sess = course && course.sessions ? course.sessions[String(slot.sessionId)] : null;
                 const cohortNames = (function() {
@@ -7035,24 +6886,13 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
         function selectSlot(slot, index, opts) {
             if (revertingChange) return;
 
-            /* SDD arrangement-clear-guards-cross-week (BUG-08): same family as
-               the venue guard — cross-week store-aware. PINNED (review R1
-               advisory 6): the auto default picks ride {auto:true} at panel
-               build only (boot / subject change — a fresh or JUST-WIPED
-               store) so the widened guard cannot nag an automatic action. */
+            /* Cross-week store-aware guard. Automatic picks mark themselves, so the
+               guard does not prompt for an action the page took. */
             if ((selectedBlock || getGlobalTotal() > 0) && index !== lastSlotIndex) {
-                /* SAME-SLOT NO-CONFIRM (user bug 2026-11-01, SDD-waived — waiver
-                   in page-changelogs/replacement-arrangement-changelog.md): the
-                   guard compares INDEXES only, so on a session arrival (the
-                   anchor mirror is DELIBERATELY uncommitted, lastSlotIndex
-                   null) re-picking the ONLINE-mirrored slot popped "Change
-                   Time Slot?" even though the (grid) selections carry the
-                   same slot. Identity, not index, governs: same as the
-                   committed pick (slotPickerSlots[lastSlotIndex]) OR, when
-                   nothing is bound, the same identity as the PINNED anchor
-                   behind the current store. Same-session commit re-keys
-                   nothing (commitSlotSelection only reacts to an identity
-                   CHANGE) — the grid selections survive byte-identical. */
+                /* Compare identity, not index. On a session arrival the anchor is
+                   deliberately uncommitted, so re-picking the mirrored slot matched
+                   no index and asked to change the slot. Compare against the bound
+                   pick, or the pinned anchor when nothing is bound. */
                 const committed = (lastSlotIndex !== null && lastSlotIndex !== undefined && slotPickerSlots[lastSlotIndex]) || null;
                 let sameSlot = false;
                 if (slot) {
@@ -7085,11 +6925,8 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                     } else {
                         selectedOriginalSlot = null;
                         document.querySelectorAll('.slot-dd-item').forEach(item => item.classList.remove('selected'));
-                        /* SDD slot-cancel-restores-session-anchor: on a handoff
-                           state lastSlotIndex-bound null means the PINNED
-                           anchor stands uncommitted — restore the trigger to
-                           that anchor, NOT the placeholder; the placeholder
-                           stays only for genuinely anchor-less states. */
+                        /* With nothing bound, restore the trigger to the pinned
+                           anchor; the placeholder is only for an anchor-less state. */
                         if (!writeSlotTriggerFromAnchor()) {
                             writeSlotTrigger(null);
                             applySlotTip(null); /* placeholder -> no tip (the anchor path sets its own) */
@@ -7108,9 +6945,8 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
         /* shared: the trigger's human slot label — ONE format for the two
            writers (a user pick and the post-switch auto-pin). The BRIDGE PATCH
            (+1 week number) stays: slot.week is the 0-based weekData index. */
-        /* SDD rearrangement-toolbar-tooltips Batch 2 (req 3c): the trigger
-           text sizes to 'Week {N} · {Day}, {D Mon YEAR}' — day-first, with
-           the year riding the weekData date dynamically. */
+        /* The trigger reads as a week, day, and date, with the year from the
+           week's own date. */
         function slotTriggerLabel(slot) {
             if (!slot) return null;
             const startStr = to12h(hours[slot.start]);
@@ -7140,11 +6976,8 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                 + '<span id="slotTriggerLine2">' + label.line2 + '</span>';
         }
 
-        /* SDD rearrangement-toolbar-tooltips: the slot picker trigger's hover
-           tip — assembled from the SAME slot object the visible writer uses
-           (REAL type letter, 0-based week + 1, slotDayNames, slot.date, to12h
-           range, venue code). Fail-open: no slot or missing type/week/venue
-           facts (e.g. the virtual pinned anchor) -> the tip is REMOVED. */
+        /* The picker trigger's tooltip uses the same slot object as the visible
+           label. Missing facts remove the tooltip instead of inventing them. */
         function applySlotTip(slot) {
             const el = document.getElementById('slotTriggerText');
             if (!el) return;
@@ -7184,7 +7017,7 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                     const first = filtered[0];
                     if (first && first.code) target = String(first.code);
                 }
-                /* else: current venue stays eligible -> keep it (design D4); a slot without a venue rides the same keep/dead check. */
+                /* The venue stays eligible, so keep it. */
             }
             if (target && String(target) !== curVenue) {
                 if (selectedBlock) deselectBlock();
@@ -7193,7 +7026,7 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                 revertingChange = false;
                 applyVenueChange(target);       /* grid + __fillVenueChips + favstar */
             } else if (target) {
-                venueDropdown.select(target);   /* parity refire even when equal — onSelect fires under reverting (design D3); panel _close() is the already-closed state */
+                venueDropdown.select(target);   /* fire onSelect even for the same venue: the panel is already closed */
                 saveCurrentWeek();
                 buildTimetable();
             } else if (phase !== 'auto-pin') {
@@ -7208,33 +7041,13 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
         }
 
         function commitSlotSelection(slot, index, opts) {
-            /* SDD selection-budget-original-duration (2026-10-24, the user's
-               law): the block width follows the picked conflict slot's
-               duration — same clamp family as the URL branch (0.5–2 h →
-               ≤4 slots; slot indices are 30-min units) — and the BUDGET
-               (MAX_SELECTION) FLEXES to the occurrence's own span: ONE
-               occurrence-length block total across every week (the old
-               raise-only `max()` left a 1-hour class a stale 4-slot budget —
-               two 1-hour picks slipped through; the user's live report).
-               The F-8 "URL keeps INITIAL authority" now governs ONLY the
-               WIDTH: an AUTO default pick (urlSpanLocked && opts.auto)
-               cannot resize a URL-&duration= block, but the budget STILL
-               flexes to the committed span (the occurrence's own facts
-               govern the budget at every site, bootstrap or manual).
-               SUPERSERED: the Oct-09 "4-slot floor so a shorter class can
-               book twice" boot decision (see also the URL branch's note).
-               SPAN-FOLLOW-SUBJECT-SWITCH (2026-11-01, the user's bug report
-               "selected slot appears selected but the duration is wrong",
-               SDD-waived): the conflict-subject-switch-autoselect fix routes
-               the POST-boot subject-switch pick through opts.auto TOO — under
-               a ?session= arrival urlSpanLocked is TRUE and the F-8 guard
-               then skipped the resize, so a 2 h lecture arrival kept the
-               block 4 slots wide AFTER switching to a 1 h practical (the
-               hover preview AND the payload). A post-boot switch is NOT the
-               URL's boot pick: the switch's auto commit opts out of the
-               F-8 width lock via opts.subjectSwitch, and the picked
-               occurrence's own span (slotSpan) sizes the block — the same
-               law the manual pick path always had. */
+            /* The block width follows the chosen conflict slot's length, from half
+               an hour to two hours, and the budget follows the occurrence too, so
+               one occurrence-length block is allowed across all weeks.
+
+               An automatic pick cannot resize a block whose width came from the
+               URL. A subject switch after boot is not the URL's own pick, so it
+               sizes the block to the new occurrence. */
             const slotSpan = Math.min(Math.max(slot.end - slot.start + 1, 1), 4);
             if (slotSpan !== BLOCK_SPAN
                 && !(urlSpanLocked && opts && opts.auto && !(opts && opts.subjectSwitch))) {
@@ -7254,18 +7067,10 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
                 window.pinnedOccurrence = { sessionId: slot.sessionId, week: slot.week + 1 };
                 const from = new URLSearchParams(window.location.search).get('from') || 'replacement-home';
                 history.replaceState({}, '', '/replacement-arrangement?session=' + slot.sessionId + '&week=' + (slot.week + 1) + '&from=' + from);
-                /* the selected venue may not be ELIGIBLE for the new occurrence's
-                   type/headcount/programme rules (e.g. T's B107 tutorial for the
-                   50-seat L) — an ineligible venue renders every cell occupied.
-                   Fall back to the first venue the matrix allows (the occurrence's
-                   own room can itself violate the rule — e.g. a P seeded in a
-                   tutorial room); the switch bypasses onVenueChange's confirm —
-                   the slot-change confirm already consented to the switch.
-                   ARR-SLOT-ORIGINAL-VENUE-SYNC (design D1): this fallback is the
-                   ARRIVAL/AUTO-PIN law — it now runs ONLY for opts.auto picks
-                   (the pre-boot URL default + the post-boot subject-switch pin);
-                   the manual path's venue law moved to the ORIGINAL-VENUE SYNC
-                   below (the user's 2026-10-24 law). */
+                /* The chosen venue may not suit the new occurrence, and an
+                   ineligible venue renders every cell occupied, so switch to the first
+                   venue the rules allow. The slot change already asked for consent,
+                   so no second prompt. */
                 if (opts && opts.auto) {
                     const curVenue = currentVenue.code || currentVenue;
                     const curV = (MockData.venues || []).find(v => v.code === curVenue);
@@ -7317,7 +7122,7 @@ ${(fallbackAttribution && intentReason === 'in-the-way')
    slot.week stay 0-based indices. The formatting itself lives in the shared
    slotTriggerLabel() (the auto-pin writer uses it too). */
 writeSlotTrigger(slot);
-            applySlotTip(slot); /* SDD rearrangement-toolbar-tooltips: full slot details on the same pick */
+            applySlotTip(slot); /* full slot details for the same pick */
 
             // Update selected state in panel
             document.querySelectorAll('.slot-dd-item').forEach(item => {
@@ -7356,13 +7161,8 @@ writeSlotTrigger(slot);
             }
         }
 
-        /* SDD rearrangement-toolbar-tooltips Batch 2 (req 3a): the SLOT
-           favourite machinery (FAV_KEY/getFavouriteSlot/toggleSlotFavourite)
-           is GONE — its only consumer was the removed dropdown star; the
-           default-priority branch that re-picked it dropped with it (Recent
-           → First now). 2026-11-10 (user, code cleanup): the VENUE favourites
-           (the shared VenueDropdown's star) are gone as well — the whole
-           feature is permanently removed, both kinds. */
+        /* Favourites are gone: the slot star and the venue star were both removed
+           with their consumers. */
 
         // ── Recent Slot (last submitted, localStorage) ──
         const RECENT_KEY = 'replacement-recent';
@@ -7497,13 +7297,8 @@ writeSlotTrigger(slot);
                 urlParams.originalVenue = pinned.venue;
                 urlParams.duration = String(pinned.duration);
             }
-            // If the original class duration was passed in (hours), size the block
-            // span from it — clamped to 0.5–2h (FULL-BLOCK user cap: FOCS
-            // blocks run 0.5–2h, the 4-slot cap). SDD
-            // selection-budget-original-duration site A: the BUDGET flexes to the
-            // span too — the Oct-09 "4-slot floor so a shorter class can book
-            // twice" decision is SUPERSEDED (the user law 2026-10-24: one
-            // occurrence-length slot total).
+            // Size the block from the original class's length, within the half-hour
+            // to two-hour limit, and let the budget follow.
             if (urlParams.duration && !isNaN(parseFloat(urlParams.duration))) {
                 const hrs = Math.min(Math.max(parseFloat(urlParams.duration), 0.5), 2);
                 BLOCK_SPAN = Math.round(hrs * 2);
@@ -7521,8 +7316,8 @@ writeSlotTrigger(slot);
                     /* BRIDGE PATCH: the replacement-home handoff names the
                        class's original venue (FR 2.5 default) */
                     initialCode: urlParams.originalVenue || urlParams.venue || currentVenue,
-                    /* SDD rearrangement-toolbar-tooltips Batch 2 (req 1): the
-                       selector-voice trigger tip — code + full name + capacity */
+                    /* The venue selector's trigger tooltip: code, full name, and
+                       capacity. */
                     triggerTipPrefix: 'Replacement VENUE Selector: ',
                     triggerLabel: function(v) {
                         return '<span class="ra-venue-code">' + escHtml(v.code) + '</span>'
@@ -7531,10 +7326,8 @@ writeSlotTrigger(slot);
                     onSelect: function(code) { onVenueChange(); }
                 }
             );
-            /* venue-trigger-label law (user 2026-10-27): the seats-free label +
-               the seats-bearing data-tip are OWNED by the shared VenueDropdown
-               (_updateTrigger) now — the old textContent-copy observer here
-               would overwrite that tip with the plain label, so it's gone. */
+            /* The shared venue dropdown now owns the trigger label and its tooltip,
+               so the old observer that overwrote the tooltip is gone. */
             /* BRIDGE PATCH: keep currentVenue in step with the initial venue */
             currentVenue = venueDropdown.getSelected() || currentVenue;
             /* venue-description-doc-b006-rule + venue-side-chips (the user's
@@ -7658,9 +7451,8 @@ writeSlotTrigger(slot);
                 earliest: firstBookableWeekForSubject,
                 decide: decideSwitchWeek,
             };
-            /* Subject tooltip (SDD rearrangement-toolbar-tooltips): mirrors the
-               current selection's code + full name; fail-open — no selection,
-               no tip (replaces the old syncSubjectTip guide-text empty state) */
+            /* The subject tooltip mirrors the current selection. With nothing
+               selected it removes the tooltip. */
             const subjectSel = document.getElementById('subjectSelector');
             subjectSel.addEventListener('change', function() { applySubjectTip(subjectSel); });
             applySubjectTip(subjectSel);
@@ -7741,11 +7533,9 @@ writeSlotTrigger(slot);
                     }
                 }
             }
-            /* SDD arrange-intent-session-choice (D3, soft-freeze placement amendment):
-               the fallback needs the RENDERED grid (isCellAvailable reads the DOM,
-               :1528) — so it runs after the boot's own buildTimetable. The fallback's
-               onSubjectChange runs with __bootDone true (uniform post-boot behavior:
-               its rebuild + saveCurrentWeek are the accepted, deterministic extra hop). */
+            /* The fallback needs the rendered grid, because it checks cells in the
+               page, so it runs after the first build. Its subject change then runs
+               as a normal post-boot change. */
             armIntentFallbackPrefill();
 
             document.addEventListener('keydown', handleKeyDown);

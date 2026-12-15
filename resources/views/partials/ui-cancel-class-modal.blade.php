@@ -31,11 +31,10 @@
                 {{-- the class facts — CancelClassModal._renderImpact() fills the
                      section title "Class Information" + the grey dl box --}}
                 <div id="cancelClassImpact"></div>
-                {{-- 2026-11-11 (SDD cancel-whole-day): the whole-day block. Its
-                     content is built by CancelClassModal._renderDayScope() because
-                     the day's classes come from a server read (myDayClasses), not
-                     from the page payload; this shell only reserves the place.
-                     Hidden unless the day really has other classes. --}}
+                {{-- The whole-day block. Its content is built by the page script
+                     because the day's classes come from a server read rather than the
+                     page payload. This shell only reserves the space, and stays hidden
+                     unless the day has other classes. --}}
                 <div id="cancelDayScope" class="cancel-day-scope" style="display:none"></div>
                 {{-- 2026-11-10: the rule runs straight into the reasons — the
                      removed instruction is not replaced by anything; the heading's

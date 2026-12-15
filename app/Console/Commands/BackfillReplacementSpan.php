@@ -6,21 +6,19 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * SDD replacement-span-persistence T4 (user 2026-11-07): fill
- * `replacement_requests.replacement_span` for rows that predate the column.
+ * Fill `replacement_requests.replacement_span` for rows created before the column
+ * existed.
  *
- * Why the audit log: the junction rows that carried a request's block width are
- * DELETEd by every release action, but the audit trail still counts them —
- * `submitted` is written once per cell, and every decision entry carries the
- * whole cell list in `details->'slots'`. So the width is recoverable exactly.
+ * The width is recoverable from the audit log. Release actions delete the slot
+ * links that carried it, but the audit keeps counting them: `submitted` is
+ * written once per cell, and each decision entry lists the whole cell set.
  *
- * Safe by construction:
- *  - DRY RUN by default; nothing is written without `--commit`.
- *  - Only `replacement_span IS NULL` rows are read — a row that already carries
- *    a width is never re-written (no drift on re-runs).
- *  - A width outside 1..8 is refused and reported, never stored.
- *  - The demo databases (`*_fresh`, `*_demo`) refuse to write without `--force`,
- *    because their changes need the snapshot + receipt ritual.
+ * Safety:
+ *  - a dry run by default; nothing is written without `--commit`;
+ *  - only rows with a null width are read, so a re-run cannot drift;
+ *  - a width outside 1 to 8 is reported, never stored;
+ *  - the demo databases refuse to write without `--force`, because they need the
+ *    snapshot and receipt steps first.
  */
 final class BackfillReplacementSpan extends Command
 {

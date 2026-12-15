@@ -18,26 +18,17 @@ use Illuminate\Support\Collection;
 use Livewire\Component;
 
 /**
- * Class Replacements (student) — the student's own view of every CONFLICTED class
- * occurrence and where its replacement stands. Read-only: students never act on a
- * request (RBAC), and this page adds no write path of any kind.
+ * Class Replacements for students: every conflicted class occurrence and where
+ * its replacement stands. Read-only, because students never act on a request.
  *
- * 2026-11-09 (SDD `student-class-replacements`, eight user rulings): the page
- * stopped listing REQUESTS and started listing OCCURRENCES — a session × week
- * that is conflicted by a `class_exceptions` row (the lecturer cancelled it) or by
- * a calendar holiday, whether or not a request exists. That is the staff page's
- * model, minus every action: a class nobody has arranged yet is exactly what a
- * student most needs to see, and it used to be invisible.
+ * The page lists occurrences rather than requests. An occurrence is a class and
+ * week that a lecturer cancelled or that falls on a holiday, whether or not a
+ * request exists. That matches the staff page without its actions, and it shows
+ * a class nobody has arranged yet.
  *
- * Eight user rulings, applied here:
- *  - rows = cancelled class **or** holiday, request or not (R1);
- *  - no request / cancelled request / rejected request all read
- *    `Awaiting Arrangement` — the page never mentions a dead request (R2);
- *  - the week filter keys on the CLASS's week (R3);
- *  - `Exclude COMPLETED Status` is decided by the make-up date (R4);
- *  - the page is Class Replacements at /student-class-replacements (R5);
- *  - read-only, with one jump button in the pop-up (R6);
- *  - five cards, `Class Hours Affected` last (R7, R8).
+ * A cancelled or rejected request reads as awaiting arrangement, and the page
+ * never mentions a dead request. The week filter uses the class's week, and the
+ * completed filter uses the make-up date.
  */
 class ReplacementHistory extends Component
 {
@@ -62,10 +53,8 @@ class ReplacementHistory extends Component
                exceptions that cancelled them, the calendar, the latest request per
                occurrence, its span, and the rooms those spans point at. */
             $sessions = ClassSession::query()
-                /* cohorts.programme: the pop-up's Class Info tab prints the same
-                   three facts the staff pop-up prints (SDD
-                   student-modal-staff-parity, 2026-11-11). Eager-loaded, so the
-                   new keys cost no query per row. */
+                /* The pop-up prints the same class facts as the staff pop-up.
+                   Eager loading keeps this free per row. */
                 ->with(['module', 'venue', 'lecturer', 'cohorts.programme'])
                 ->where('semester_id', $semesterId)
                 ->whereHas('cohorts', fn ($q) => $q->whereKey($cohort->id))
@@ -268,10 +257,9 @@ class ReplacementHistory extends Component
             /* 2026-11-10 (user bug fix): the LECTURER column carries the title too —
                ONE reader (`User::displayName()`), e.g. "Pn. Demo Lecturer 04". */
             'lecturer' => $session->lecturer !== null ? $session->lecturer->displayName() : '',
-            /* 2026-11-11 (SDD student-modal-staff-parity): the pop-up's Class Info
-               tab. DISPLAY facts only — the cancellation reason is still never
-               sent to a student (user ruling). A missing count renders as '—',
-               never 0: no cohort rows means unknown, not empty. */
+            /* Class facts for the pop-up, display only. The cancellation reason is
+               never sent to a student. An unknown count renders as a dash, not
+               zero. */
             'cohorts' => $session->cohorts
                 ->map(fn ($c): string => CohortLabel::spaced($c))
                 ->values()

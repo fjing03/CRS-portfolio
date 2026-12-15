@@ -6,20 +6,16 @@ use App\Models\ClassSession;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The SELECT-only inventory of the cleanup facility (SDD cancelled-slot-reuse,
- * design D9, spec S26/S28).
+ * Read what a cleanup would change, without writing or locking.
  *
- * For every cancellation pair ({@see CancelledSlotCleanupEvidence}) it runs
- * the shared original-occurrence planner ({@see OriginalOccurrenceReservation}
- * — the ONE classifier, never a copied rule), includes only clean and
- * unambiguous occurrences, and gathers the scoped ownership facts (session
- * row, exception rows, every consulted audit, exact slot rows including
- * duplicates and out-of-range rows, active requests with full junction
- * membership) that the fingerprint hashes.
+ * For each cancellation pair it runs the shared occurrence planner and keeps only
+ * occurrences that are clean and unambiguous. It then gathers the ownership facts
+ * the fingerprint hashes: the class row, exception rows, consulted audits, exact
+ * slot rows including duplicates and out-of-range rows, and active requests with
+ * their links.
  *
- * It never writes and never locks. The applier calls it once provisionally
- * and again INSIDE its transaction after the D4 locks — the second plan is
- * the one fingerprint-compared against the approved plan file.
+ * The applier runs it once as a preview and again inside its transaction after the
+ * locks, and compares the second run with the approved plan.
  */
 final class CancelledSlotCleanupInventory
 {

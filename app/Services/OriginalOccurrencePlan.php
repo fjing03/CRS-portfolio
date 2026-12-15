@@ -5,18 +5,13 @@ namespace App\Services;
 use App\Actions\ReleaseOriginalOccurrenceSlots;
 
 /**
- * The typed plan of ONE original class occurrence (SDD cancelled-slot-reuse,
- * design D3): every expected 30-minute cell of `(semester, class_session,
- * original_week)` at the session's immutable recurring coordinates, with a
- * classification and the evidence that produced it.
+ * The plan for one original class occurrence: every expected half-hour cell at the
+ * class's recurring day, time, and room, with its classification and the evidence
+ * behind it.
  *
- * The plan is the shared contract between the planner
- * ({@see OriginalOccurrenceReservation}, SELECT-only) and the release action
- * ({@see ReleaseOriginalOccurrenceSlots}, caller-supplied
- * transaction): the caller locks {@see OriginalOccurrencePlan::$candidateSlotIds}
- * (plus its own request rows and landing cells), re-plans inside the
- * transaction, and only then consumes the plan. Audit receipt composition
- * stays with the caller.
+ * The planner fills it in read-only. The caller locks the candidate slots, rebuilds
+ * the plan inside its transaction, and only then releases it through
+ * {@see ReleaseOriginalOccurrenceSlots}. Audit wording stays with the caller.
  */
 final class OriginalOccurrencePlan
 {

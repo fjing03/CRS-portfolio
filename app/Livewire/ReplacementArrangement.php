@@ -28,35 +28,16 @@ use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
 /**
- * Replacement Arrangement — 100% the frozen UI design (the mock template's
- * subject/slot pickers, venue dropdown, week navigator, grid, selection
- * summary, confirm modal, keyboard help and lead-time rule all run
- * untouched). This component is the DATA BRIDGE plus the real submit:
+ * Arrange a replacement: pick a subject and occurrence, choose a venue and week,
+ * select a block on the grid, confirm, then submit.
  *
- * - `MockData.venueSlots` ← real per-week venue slot states (1 occupied,
- *   3 pending-mine, 4 reserved-by-others — the mock's exact triple shape,
- *   week-keyed because real slot states are week-specific; the mock's
- *   single-semester map becomes a [week][venue] map with a one-line
- *   cellRender lookup change, documented in the view).
- * - `MockData.cohortTimetable.events` ← real conflict/cancelled occurrences
- *   (Public Holiday / FR 2.16 exceptions; the Venue Restriction arm was
- *   REPEALED 2026-10-27), so the mock's
- *   extractSlotsForSubject slot picker works unchanged.
- * - `MockData.courses` / `venues` / `semester` / `holidays` ← real rows.
- * - `busyByWeek` / `blockedVenues` ← the engine's busy vectors per subject
- *   (lecturer + cohort classes, minus that week's class_exceptions) and the
- *   venues ineligible for the session's type/headcount (engine Vector 4) —
- *   the frozen SDD's D4 rule 1 ("excluded by engine busy vectors renders
- *   occupied") made visible so the grid never offers a cell the FR 4.3–4.7
- *   pre-check would refuse (the mock never needed it: its data had no real
- *   conflicts).
- * - submitBlocks() ← the mock's proceed() confirm callback now posts the
- *   selected blocks through StoreReplacementRequest rules (D8) +
- *   SubmitReplacementRequest (engine pre-check → OCC reserve → D5); results
- *   return per block so the mock's own toast/modal vocabulary reports
- *   success and FR 4.10 conflicts.
+ * The component supplies the data the frozen page expects: venue slot states per
+ * week, conflicted occurrences, courses, venues, the semester, holidays, the
+ * engine's busy ranges, and the venues each session type may use.
  *
- * Legacy mock template untouched for the D10 fallback.
+ * submitBlocks() sends the selected blocks through the submission rules and the
+ * submit action, then reports each block's result so the page can show success or
+ * a conflict.
  */
 class ReplacementArrangement extends Component
 {
@@ -274,16 +255,9 @@ class ReplacementArrangement extends Component
         $semesterId = $semester !== null ? $semester->id : 1;
         $weeks = $this->timelineWeeks();
 
-        /* SDD occupied-cell-explanations D1 (the share law): the holder
-           label map is computed ONCE per payload run and threaded into
-           both the busy-vector arm and the venue-slot grid arm — the
-           internal call inside busyByWeekPayload() is GONE. The payload
-           gate's DECISION (measured: 397KB inline dilation vs 161KB map
-           — both > the 90KB threshold) enacted the DICTIONARY fallback:
-           the grid arm carries INDICES into this deduped text library
-           (one copy per unique block, never per row); the busy-vector
-           arm keeps its pre-existing inline strings (the frozen
-           TEMP-HOLDER-LABEL shape). */
+        /* The holder label map is built once per payload and used by both the busy
+           ranges and the venue grid. Labels are stored once per block and
+           referenced by index, which keeps the payload small. */
         /* cancelled-slot-reuse Part B (D8/S24): the venue-slot grid arm's
            holder resolution is now EVIDENCE-based. The slots are read once,
            the live request claims are validated through the shared strict
@@ -439,9 +413,8 @@ class ReplacementArrangement extends Component
         return [
             'id' => $session->id,
             'code' => (string) $session->module->module_code,
-            // SDD rearrangement-toolbar-tooltips: the REAL session-type
-            // letter (display-only) so the arrival anchor's picker tip
-            // names the slot honestly instead of fail-opening away.
+            // The real session-type letter, display only, so the picker tip names
+            // the slot honestly.
             'type' => (string) $session->session_type,
             'day' => (int) $session->day_of_week,
             'start' => $this->slotIndex((string) $session->start_time),
@@ -470,13 +443,10 @@ class ReplacementArrangement extends Component
                 // label (the label/tooltip law splits — the client no longer
                 // consults the dead venueRealNames mirror).
                 'short_name' => self::shortVenueName($v->room_name, (string) $v->room_code),
-                // Raw DB encoding rides along (D6 honest inventory): the
-                // client dd filter + the fallback eligibility checks read
-                // ruleMap[] over room_type (SDD lt-venue-capacity-rule; the
-                // CSV column no longer gates).
+                // Raw database values ride along for the client's room-type filter
+                // and its fallback eligibility checks.
                 'rawRoomType' => (string) $v->room_type,
-                // SDD venue-description-doc-b006-rule: the client payload
-                // gains the plain description (both display apps).
+                // The plain venue description for both displays.
                 'description' => $v->description !== null ? (string) $v->description : '',
                 'type' => match ((string) $v->room_type) {
                     'lecture_hall' => 'LectureHall',
@@ -489,14 +459,11 @@ class ReplacementArrangement extends Component
     }
 
     /**
-     * The lecturer's subjects in the mock's course shape (the client's
-     * extractSlotsForSubject filter decides which appear in the dropdown).
+     * The lecturer's subjects in the shape the page expects. The client filters
+     * them for the dropdown.
      *
-     * SDD arrange-intent-session-choice (D1): this DELEGATES to the shared
-     * `LectureSessionCatalog` — the public shape stays identical (id-keyed
-     * `sessions` map preserved; the additive `order` array rides along),
-     * enriched with per-session facts (dayOfWeek/startTime/endTime/durationSlots/cohortCodes)
-     * the fallback prefill and the producer modal share.
+     * Delegates to the shared catalog, keeping the ID-keyed sessions map and
+     * adding the session facts the prefill and picker use.
      *
      * @param  Collection<int, ClassSession>  $sessions
      * @return array<int, array<string, mixed>>
@@ -524,11 +491,8 @@ class ReplacementArrangement extends Component
             ->get()
             ->keyBy(fn (ClassException $e): string => $e->class_session_id.':'.$e->week_number);
 
-        // FULL-BLOCK RESERVATION (design D1, user amendment 2026-10-17): an
-        // occurrence already under an ACTIVE request is "already being
-        // handled" (ReplacementHome parity) — it must NOT appear in the
-        // slot-picker dropdown (its make-up block is on the proposal's own
-        // schedule; re-proposing would create a double booking).
+        // An occurrence already under an active request is being handled, so the
+        // picker must not offer it again. Re-proposing would double-book the block.
         $activeRequests = ReplacementRequest::query()
             ->whereIn('class_session_id', $sessions->pluck('id'))
             ->whereIn('status', self::ACTIVE_REQUEST_STATUSES)
@@ -566,9 +530,8 @@ class ReplacementArrangement extends Component
                         'end' => $this->slotIndex((string) $session->end_time) - 1, // inclusive last half-hour cell
                         'venue' => $session->venue !== null ? (string) $session->venue->room_code : '',
                         'status' => $status,
-                        /* SDD conflict-schedule-header-status-tip: the
-                           cancelled event rides the ONE label law (ReasonLabel)
-                           additively — the strip header's hover truth reads it. */
+                        /* The cancellation reason rides the shared label so the strip
+                           header shows the same wording on hover. */
                         'cancelledReason' => $exception !== null
                             ? ReasonLabel::from((string) $exception->reason)
                             : null,
@@ -623,35 +586,23 @@ class ReplacementArrangement extends Component
     }
 
     /**
-     * Real venue slot states, week-keyed: [weekIdx][venueCode] = [[day, hourIdx,
-     * status, holderIds], …] — 1 occupied, 3 pending (mine), 4 reserved
-     * (others'). The 4th key rides the cell's ACTUAL holder identity as an
-     * ARRAY of INDICES into the deduped holderTexts library, or null when no
-     * label applies (the negative arm — tip-less, byte-identical styling).
+     * Venue slot states per week: [weekIdx][venueCode] = [[day, hourIdx, status,
+     * holderIds], ...]. Status 1 is occupied, 3 is pending on this lecturer's own
+     * request, and 4 is reserved by someone else. The holder list holds indexes
+     * into the shared label library, or null when no label applies.
      *
-     * cancelled-slot-reuse Part B (D8/S24) — the holder is resolved from
-     * EVIDENCE per slot, never from a stale id:
+     * A proven claim names its request's full run. An unproven one stays blocked
+     * with a neutral label. Without a claim, the class geometry decides.
      *
-     *   proven claim  — the owning request's library id (the live junction
-     *                   receipt or the validated anchor/span fallback; the
-     *                   block names the request's FULL actual span);
-     *   unknown claim — null: the cell stays blocked and the tip stays
-     *                   neutral (no fabricated holder, no resurrected
-     *                   cancelled original);
-     *   no claim      — the class-geometry containment over the CLASS-ONLY
-     *                   library ids (exception'd pairs are already excluded
-     *                   upstream, so a freed occurrence never speaks).
+     * Availability is decided in the browser; the server checks lecturer and
+     * cohort freedom again before reserving.
      *
      * @param  Collection<int, TimeSlot>  $slots
      * @param  array<int, int>  $slotOwners  slot id → proven owning request id
      * @param  list<int>  $unknownSlotIds  slots an active claim touches without proving it
      * @param  array<int, array<string, list<int>>>  $classHolderIds  class-only library ids keyed [weekIdx][day:startIdx:endIdx:room]
      * @param  array<int, int>  $requestHolderIds  request id → library index
-     * @return array<int|string, array<int|string, list<array{int, int, int, list<int>|null}>>> The
-     *                                                                                          mock's map gains the week dimension; the view's cellRender lookup is the
-     *                                                                                          one documented line that reads it. Availability stays client-side (the
-     *                                                                                          mock's model: green = venue-free); the server re-validates lecturer +
-     *                                                                                          cohort freedom at submit (engine pre-check → FR 4.10 conflict alert).
+     * @return array<int|string, array<int|string, list<array{int, int, int, list<int>|null}>>> Slot states per week and venue.
      */
     private function venueSlotsByWeekPayload(
         Collection $slots,
@@ -660,10 +611,8 @@ class ReplacementArrangement extends Component
         array $classHolderIds,
         array $requestHolderIds,
     ): array {
-        // Full-block ownership read (design D7 item 2, round-4 🔴1): the
-        // anchor-keyed pluck can't see a span's tail slots — derive the
-        // owner per slot from the JUNCTION (pending-geometric ONLY; approved
-        // and cancelled keep the legacy column semantics elsewhere).
+        // Read the owner per slot from the links, because an anchor-keyed lookup
+        // misses a block's later cells.
         $proposers = ReplacementRequestSlot::query()
             ->join('replacement_requests', 'replacement_request_slots.replacement_request_id', '=', 'replacement_requests.id')
             ->where('replacement_requests.status', 'pending')
@@ -673,13 +622,9 @@ class ReplacementArrangement extends Component
         $myId = (int) auth()->id();
         $unknown = array_fill_keys(array_map('intval', $unknownSlotIds), true);
 
-        /* Part B: the class-only containment view keyed by the FULL class
-           range (day:startIdx:endIdx:room); the slot grid rows are 30-minute
-           half-cells. Per week, build a day+room-indexed view of [startIdx,
-           endIdx, ids[]], then per slot row run the client's containment
-           predicate (startIdx <= hi && hi < endIdx). The LIMIT-3 explode
-           keeps the room as the remainder (room codes carry no colons) — the
-           round-5 phantom guard. */
+        /* Index the class range by day and room so each half-hour row can test
+           whether it falls inside a class. The room is the remainder after three
+           splits, because room codes contain no colons. */
         $view = [];
         foreach ($classHolderIds as $weekIdx => $weekMap) {
             foreach ($weekMap as $key => $labelIds) {
@@ -757,17 +702,11 @@ class ReplacementArrangement extends Component
            (identical tuples stay identical). REMOVABLE AFTER THE FINAL
            VIVA — delete this block + the blade's tip attach; the first 3
            keys alone are the pre-existing engine contract. */
-        /* SDD occupied-cell-explanations D1: the map is threaded IN from
-           pagePayload — the internal busyCellHolderLabels() call (the
-           was-here double computation) is deleted; see mount. */
+        /* The label map comes in from the page payload, so it is computed once. */
 
-        /* SDD tidy-arrangement-cell-tooltips (2026-10-27): one TUPLE per
-           blocking ROW — the old `implode(' | ')` glued all the classes
-           sharing one range key into a single wall-of-text; the client now
-           sorts blocks per room + counts them for the conflict header, so
-           each label rides its own tuple. Duplicate ranges stay harmless:
-           `engineBlocked` is a some() over the tuples and the payload's
-           array_unique dedup (the client-side) is per-block. */
+        /* One entry per blocking row. The client sorts and counts them per room,
+           so each label keeps its own entry instead of being joined into one
+           string. */
         /* arrangement-slot-ownership-legend (2026-11-06): the 6th tuple key is
            `mine` — does this blocking row belong to the VIEWER's own calendar?
            It is what decides a cell's border thickness (3px = yours), so it
@@ -775,11 +714,9 @@ class ReplacementArrangement extends Component
            `$defaultMine` covers the producer's own scope: the lecturer vector
            IS the viewer (true), the cohort vector is not (false) — cohort
            make-up rows override it from their proposer. */
-        /* SDD arrangement-cell-state-labels D2 (user 2026-11-07, answer 1A): the
-           7th tuple key is `arms` — WHICH calendar put the block there ('own' =
-           the viewer's own classes/make-ups, 'cohort' = the cohorts' shared
-           calendar). The cell label names the reason from this data; nothing
-           parses a holder string for it any more. */
+        /* The seventh field names which calendar blocked the cell: the viewer's
+           own classes and replacements, or the cohorts' shared calendar. The
+           label reads this instead of parsing a holder string. */
         $toRanges = function (array $busy, int $weekIdx, bool $defaultMine, array $defaultArms = []) use ($holderLabels, $holderIds): array {
             $out = [];
             foreach ($busy as $range) {
@@ -788,9 +725,7 @@ class ReplacementArrangement extends Component
                 $endIdx = $this->slotIndex((string) $range['end']);
                 $room = (string) ($range['room'] ?? '');
                 $key = $day.':'.$startIdx.':'.$endIdx.':'.$room;
-                /* SDD makeup-busy-vector round 2: the make-up rows ride
-                   their status kind ('pending'|'approved'), null for the
-                   class-side rows — the client's pending arm keys on it. */
+                /* Replacement rows carry their status; class rows carry null. */
                 $statusKind = $range['status'] ?? null;
                 $mine = (bool) ($range['mine'] ?? $defaultMine);
                 $arms = array_values(array_unique((array) ($range['arms'] ?? $defaultArms)));
@@ -898,9 +833,7 @@ class ReplacementArrangement extends Component
 
             if (isset($merged[$key])) {
                 $merged[$key][5] = $merged[$key][5] || (bool) $range[5];
-                /* SDD arrangement-cell-state-labels D2: a twin that arrives from
-                   BOTH calendars (my class that my cohort also attends) must keep
-                   both reasons — `mine` ORs, `arms` unions. */
+                /* A class on both calendars keeps both reasons. */
                 $merged[$key][6] = array_values(array_unique(array_merge(
                     $merged[$key][6],
                     $range[6] ?? [],
@@ -983,10 +916,8 @@ class ReplacementArrangement extends Component
                 continue;   // a non-grid range proves no half-cell
             }
 
-            /* the key includes the ROOM CODE (round 5): classes at the
-               exact same (day, start, end) in DIFFERENT rooms must not
-               collide into one lookup — the phantom block from the
-               bug9 follow-up receipt. */
+            /* Key by room too, so classes at the same time in different rooms stay
+               distinct. */
             $key = (int) $session->day_of_week.':'.$startIdx.':'.$endIdx.':'.(string) $session->venue->room_code;
             $entry = [
                 'identity' => 'session:'.(int) $session->id,
@@ -1013,12 +944,9 @@ class ReplacementArrangement extends Component
             }
         }
 
-        /* The PROVEN active requests (the live receipt / the mapper's full
-           fallback span beats any stale class id): ONE block per request —
-           its FULL actual span — riding every proven half-cell key. A
-           refused claim produces NO label anywhere (the strict unknown →
-           neutral law; the busy rows it would have labelled simply fall
-           back to the neutral arms). */
+        /* One label per proven request covering its full run, placed on every
+           cell of that run. A refused claim adds no label, so its cells fall back
+           to the neutral ones. */
         $cells = $claims['cells'];
 
         if ($cells !== []) {
@@ -1157,11 +1085,9 @@ class ReplacementArrangement extends Component
            query per session); the venue rows are immutable per payload tick */
         $venues = Venue::query()->orderBy('room_code')->get(['id', 'room_code', 'capacity', 'room_type']);
         foreach ($sessions as $session) {
-            /* venue-restrictions-enforcement: the SESSION-scoped admission
-               (module-conditioned labs / the B006 widening / R6 / R2) — the
-               grid's "venue renders occupied" truth per session. A venue
-               not loading into the session-scoped gate reads as blocked
-               (fail-closed). */
+            /* Check each session against the venue rules, including lab allowances
+               and the B006 limits. A venue that cannot be checked counts as
+               blocked. */
             $eligible = [];
             foreach ($venues as $venue) {
                 if ($this->engine()->sessionVenueEligible($session, $venue)) {
@@ -1210,13 +1136,9 @@ class ReplacementArrangement extends Component
             return [['ok' => false, 'reason' => 'Class not found among your classes.']];
         }
 
-        // The week the request REPLACES (the original occurrence's week — D1
-        // indexes it, D7 releases it at approval) is independent of where the
-        // new slot lives. occurrence-week-pin-truthfulness D-P2: the pin is
-        // MANDATORY — the UI path ALWAYS sends {sessionId, week} (the pin);
-        // 'occurrenceWeek' stays accepted for direct/legacy callers; NEITHER
-        // keys' absence passes (the per-block loser fires in the loop). No
-        // silent week takeover survives.
+        // The replaced week is the original occurrence's week, which is unrelated
+        // to where the new slot sits. The client always sends the session and week;
+        // a missing pair is refused rather than guessed.
         $weeks = $this->timelineWeeks();
         $rawOccurrenceWeek = is_array($context) ? ($context['occurrenceWeek'] ?? $context['week'] ?? null) : null;
         $occurrenceWeek = $rawOccurrenceWeek !== null && (int) $rawOccurrenceWeek >= 1 && (int) $rawOccurrenceWeek <= $weeks
@@ -1246,11 +1168,9 @@ class ReplacementArrangement extends Component
                 continue;
             }
 
-            // Full-block span derivation (SDD full-block-reservation, design
-            // D1); the block's exclusive-end index the client already sends:
-            // span = endHour − startHour, REJECTED out-of-bounds BEFORE any
-            // business pre-check (round-5 fold) — never clamped (a 3h ask is a
-            // rejection, not a shortened booking).
+            // The client sends an exclusive end index, so the width is the
+            // difference. A block outside the allowed bounds is refused, never
+            // shortened.
             $rawSpan = (int) ($block['endHour'] ?? -1) - $startHour;
             if ($rawSpan < SubmitReplacementRequest::SPAN_MIN || $rawSpan > SubmitReplacementRequest::SPAN_MAX) {
                 $results[] = ['ok' => false, 'reason' => $this->conflictText('invalid_span')];
@@ -1258,11 +1178,8 @@ class ReplacementArrangement extends Component
                 continue;
             }
 
-            // D1 — one active request per block occurrence (the partial unique
-            // index enforces it atomically; this pre-check makes it a friendly
-            // conflict message instead of a 500 on the race).
-            // occurrence-week-pin-truthfulness D-P2: the fallback's death
-            // sentence — a missing pin NEVER silently takes the slot's week.
+            // Only one active request may propose a given occurrence. The unique
+            // index enforces this; checking here keeps the message readable.
             if ($occurrenceWeek === null) {
                 // POSITIONAL CONTRACT: push BEFORE continue — the client
                 // pairs results[i] with blocks[i] (a skipped row shifts
@@ -1384,11 +1301,8 @@ class ReplacementArrangement extends Component
     }
 
     /**
-     * Full-block routing table (design D6 frozen; user amendment 2026-10-16
-     * context view "B"): named-time copies interpolate the failing slot's
-     * times; occupied losers append the holder's live range via
-     * `holder_start`/`holder_end` (resolved per failing slot from its live
-     * junction link; cell-only fallback when no live link resolves).
+     * Turn a failed submission into page text. Occupied cells also name the
+     * current holder's time range when one can be read.
      *
      * @param  array{start: string, end: string}|null  $holderRange
      */
@@ -1441,10 +1355,9 @@ class ReplacementArrangement extends Component
     }
 
     /**
-     * The holder's LIVE range for the failed slot (user amendment): follow the
-     * junction's live link → its request → every junction slot's min/max.
-     * Frozen entity name: the LIVE-receipt — 'never re-retain released rows'
-     * (a released slot resolves to no holder → null).
+     * Read the current holder's time range for a failed slot by following its
+     * live link to the request and taking the links' earliest start and latest
+     * end. A released slot has no holder.
      *
      * @return array{start: string, end: string}|null
      */

@@ -3,14 +3,12 @@
 namespace App\Services;
 
 /**
- * The typed, fingerprinted plan of the WHOLE cleanup inventory (SDD
- * cancelled-slot-reuse, design D9, spec S26/S28).
+ * The typed, fingerprinted plan for a whole cleanup run.
  *
- * `document` is the fingerprintable payload exactly as it lands in the plan
- * file (keys: algorithm, current_database, occurrences) — the approved plan
- * file carries this plus its fingerprint and the operator's approval block.
- * The applier re-runs the inventory inside its transaction and compares
- * fingerprints byte-for-byte: ANY drift aborts the whole plan.
+ * `document` is the exact payload that goes into the plan file: the algorithm, the
+ * database, and the occurrences. The approved file adds the fingerprint and the
+ * operator's approval. The applier rebuilds the inventory inside its transaction
+ * and compares fingerprints, so any drift aborts the plan.
  */
 final class CancelledSlotCleanupPlan
 {

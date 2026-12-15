@@ -17,28 +17,18 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Shared timetable-timeline builder for the Livewire timetable pages
- * (SDD wire-backend-into-refactored-ui — promoted on 3rd duplication
- * per CodingMAIN §10.0.6: MyTimetable / CohortTimetable / StudentMyTimetable).
+ * Build the timeline events the timetable pages draw.
  *
- * Produces the legacy JS event contract (di = day index 0-5, start/end =
- * 30-min slot indexes from 08:00, end inclusive) consumed by the shared
- * grid engine in public/js/ui-common.js, with real DB overlays:
- * class_exceptions exclude a (session, week); pending requests mark the
- * original occurrence; approved requests move the occurrence to its new
- * time slot (status 'replacement').
+ * The event shape matches the shared grid engine: `di` is the day index from 0
+ * to 5, `start` and `end` are half-hour indexes from 08:00 with an inclusive
+ * end. Real data overlays the classes: an exception hides the occurrence for its
+ * week, a pending request marks the original occurrence, and an approved request
+ * moves it to the replacement slot.
  *
- * SDD cancelled-slot-reuse (A11/A12 — design D5, specs S13–S16): every
- * event carries a stable `eventKey` (occ:<semester>:<session>:<week> for an
- * occurrence, request:<requestId> for a landing) from
- * {@see TimetableEventIdentity}, the SAME deduplication the
- * venue page shares. A cancelled HISTORY event needs the S13 discriminator
- * (current exception + non-maintenance class_cancelled audit for the exact
- * pair). 2026-11-14 lifecycle rule (D5): a cancelled original disappears
- * ONLY when that SAME (semester, session, source week) occurrence's own
- * replacement is APPROVED — the source-pair approved map. Pending,
- * rejected, withdrawn, auto-rejected or request-less pairs keep the
- * original visible, and ANOTHER occurrence's approval never suppresses it.
+ * Every event carries a stable key, so the same occurrence is deduplicated the
+ * same way on every page. A cancelled occurrence disappears only when its own
+ * replacement is approved; pending, rejected, or unrelated approvals leave it
+ * visible.
  */
 trait ResolvesTimetableTimeline
 {
@@ -110,7 +100,7 @@ trait ResolvesTimetableTimeline
         $weeks = $this->timelineWeeks();
         $semester = $this->timelineSemester();
         $start = Carbon::parse($semester !== null ? $semester->start_date : LocalTime::today());
-        $today = LocalTime::dateString();   // SDD local-calendar-rules: the campus date
+        $today = LocalTime::dateString();   // the campus date
         $out = [];
 
         for ($w = 1; $w <= $weeks; $w++) {
@@ -142,9 +132,8 @@ trait ResolvesTimetableTimeline
             return 0;
         }
 
-        /* SDD local-calendar-rules (2026-11-08): the campus calendar decides which
-           week it is. With the UTC clock, a Monday before 08:00 MYT still read as
-           Sunday → the page opened one week low. */
+        /* Use the campus calendar to decide the week. On the UTC clock, a Monday
+           before 08:00 in Malaysia still reads as Sunday and opens the wrong week. */
         $days = LocalTime::daysSince($semester->start_date);
         $idx = intdiv($days, 7);
 
@@ -232,10 +221,8 @@ trait ResolvesTimetableTimeline
                     $pendingByMakeupSlot[$r->class_session_id.':'.$makeupSlot->week_number] = $r;
                 }
             } elseif ($r->status === 'approved') {
-                // Full-block approval (SDD span-aware-approval-flow): the
-                // approved event LANDS AT THE REPLACEMENT WEEK (the slot's
-                // own week), NOT the request's original week — the original
-                // week's occurrence releases via the D7 exception stamp.
+                // An approved replacement lands in the slot's own week, not the
+                // week it replaced.
                 $approvedSlot = $r->replacementTimeSlot;
                 $approvedWeekKey = $approvedSlot !== null ? (int) $approvedSlot->week_number : (int) $r->week_number;
                 $approvedByWeek[$approvedWeekKey][] = $r;
@@ -254,10 +241,9 @@ trait ResolvesTimetableTimeline
             $baseBySession[$s->id] = $this->baseEvent($s, $cohortScopeCode);
         }
 
-        // occurrence-week-pin-truthfulness D-P4: ONE batched fact context per
-        // render — every rendered occurrence stamps its OWN pair's verdict
-        // (null for a normal week; exception-week pairs yield NO event — the
-        // loop's FR 2.16 skip stays — their facts verify at the catalog level).
+        // One batched fact context per render: every occurrence stamps its own
+        // pair's verdict. A normal week gets null, and an exception week yields no
+        // event because the loop skips it.
         $catalog = app(LectureSessionCatalog::class);
         $factContext = $catalog->factContext(Collection::wrap($sessions));
 
@@ -285,21 +271,16 @@ trait ResolvesTimetableTimeline
                 $pending = $pendingByMakeupSlot[$s->id.':'.$w] ?? null;
                 $pendingOccurrence = $pendingByOccurrence[$s->id.':'.$w] ?? null;
 
-                // occurrence-week-pin-truthfulness D-P10 (CHOICE A): the
-                // landing week keeps the class's OWN natural block — the
-                // replaced week's suppression belongs to the D7 stamp ALONE
-                // (the exceptionKeys guard above). The approved receipt
-                // renders in its own junction cell below the loop; NO
-                // landing-week natural-block swallowing survives.
+                // Keep the landing week's own block; only the exception from the
+                // replaced week suppresses it.
 
                 $ev = TimetableEventIdentity::tag($baseBySession[$s->id],
                     TimetableEventIdentity::occurrenceKey($semesterId, (int) $s->id, $w));
                 if ($pending !== null) {
-                    // occurrence-week-pin-truthfulness D-P10 (CHOICE A): the
-                    // natural block KEEPS its own cell; the amber proposal
-                    // rides its own landing cell. The Proposed ⏳ hint stays
-                    // on the natural conflict occurrence's own cell (the
-                    // pendingByOccurrence map + buildReplacementNote — no
+                    // The natural block keeps its own cell and the amber proposal
+                    // rides its landing cell. The proposed hint stays on the
+                    // natural conflict cell (the pendingByOccurrence map and
+                    // buildReplacementNote — no
                     // client edits). At an exact same-hour overlap the grid's
                     // slotMap last-write-wins shows the AMBER (the push-order
                     // covenant: natural FIRST, amber SECOND).
@@ -325,10 +306,9 @@ trait ResolvesTimetableTimeline
                     $ev['proposed'] = true;
                 }
 
-                // occurrence-week-pin-truthfulness D-P4: the EXACT-PAIR stamp —
-                // the popup's Replace-Now gate reads THIS verdict (the pair's
-                // week RIDES the stamp so the handoff can never drift); null
-                // for a normal week = no button, no handoff.
+                // The exact-pair stamp that the pop-up's Replace Now gate reads.
+                // The pair's week rides the stamp so the handoff cannot drift, and
+                // a normal week gets null: no button, no handoff.
                 $fact = $catalog->occurrenceFact($s, $w, $factContext);
                 $ev['occurrenceFact'] = $fact !== null
                     ? ['week' => $w, 'kind' => $fact['kind'], 'reason' => $fact['reason']]
@@ -349,11 +329,8 @@ trait ResolvesTimetableTimeline
                 $ev['end'] = $this->slotIndex($slot->end_time) - 1;
                 $ev['venue'] = $slot->venue->room_code;
 
-                // Full-block span read (SDD span-aware-approval-flow D4 ①,
-                // grill Q3=A): an APPROVED request's replacement block covers
-                // the WHOLE junction run (anchor..anchor+span−1), not the
-                // anchor's 30 min. Data-driven: junction-less rows keep the
-                // legacy anchor shape byte-identically.
+                // An approved block covers its whole run, not just the anchor's
+                // half hour. Without links, keep the anchor shape.
                 $span = app(ReplacementRequestMapper::class)->span($r);
                 if ($span !== null && $span['count'] > 1) {
                     $ev['start'] = $this->slotIndex($span['start']);
@@ -430,7 +407,7 @@ trait ResolvesTimetableTimeline
 
                 $requestedMakeup = $pendingByMakeupSlot[$s->id.':'.$w] ?? null;
                 if ($requestedMakeup !== null) {
-                    // the existing amber emission (D-P10), same-week:
+                    // The same amber emission for a same-week make-up:
                     // re-shape the natural block onto the slot's own
                     // day/time/venue. (A different-week makeup already
                     // rides its own week's loop pass.)
@@ -449,23 +426,16 @@ trait ResolvesTimetableTimeline
     }
 
     /**
-     * Venue-restriction conflict (VENUE-RESTRICTIONS.md, SDD
-     * b005-diploma-conflict): REPEALED 2026-10-27 (SDD
-     * b005-diploma-allowed, the user's ruling — Diploma cohorts allowed).
-     * The method is GONE; the retired payload branch rode it at :485 (the
-     * timeline renders 'normal' unconditionally now), and the venue grid's
-     * severity-3 arm at VenueTimetable dies with it.
+     * Removed. A venue restriction no longer makes a class conflicted, so the
+     * timeline renders normal rows and the venue grid has no severity for it.
      */
     /**
      * @return array<string, mixed> Protected: shared with ReplacementHome (2.2).
      */
     /**
-     * The amber make-up block (USER DIRECTIVE 2026-10-17 / D-P10), hoisted
-     * from the pending path (cancelled-blocks-stay-visible): the shape, day
-     * and venue come from the PROPOSED slot — the whole TRUE span (live
-     * junction min/max, the mapper's anchor fallback for junction-less
-     * rows; SDD cancelled-slot-reuse A12/S14). The cancelled-block branch
-     * reuses it for a same-week makeup.
+     * The make-up block for a pending request: the day, time, and venue come from
+     * the proposed slot, covering the request's full span rather than a single
+     * cell. A same-week cancellation reuses it.
      *
      * @param  array<string, mixed>  $base
      * @param  ReplacementRequest  $pending
@@ -477,12 +447,10 @@ trait ResolvesTimetableTimeline
         $evA = $base;
         if ($slot !== null) {
             $evA['di'] = (int) $slot->day_of_week;
-            /* cancelled-slot-reuse A12 (spec S14): the pending landing keeps
-               its TRUE full span — the live junction's min/max read via the
-               shared mapper, its anchor+`replacement_span` fallback for
-               junction-less rows — never a bare 30-minute anchor. The span is
-               applied only when it agrees with the anchor's week/day (a
-               drifted receipt falls back to the anchor shape). */
+            /* Keep the request's real span: the links' earliest start and latest
+               end, or the anchor plus stored width when there are no links. Use
+               the anchor shape only when the span disagrees with its week and
+               day. */
             $span = app(ReplacementRequestMapper::class)->span($pending);
             if ($span !== null
                 && (int) $span['week'] === (int) $slot->week_number
@@ -502,7 +470,7 @@ trait ResolvesTimetableTimeline
             TimetableEventIdentity::requestKey((int) $pending->id));
         $evA['status'] = 'pending';
         $evA['requestId'] = $pending->id;
-        $evA['requestedAt'] = app(ReplacementRequestMapper::class)->stampDisplay($pending->submitted_at, 'd M Y, h:i A');   // MYT (SDD occurrence-week-pin-truthfulness popup-accuracy rider)
+        $evA['requestedAt'] = app(ReplacementRequestMapper::class)->stampDisplay($pending->submitted_at, 'd M Y, h:i A');   // campus time
         $proposer = $pending->proposer;
         $evA['requestedBy'] = $proposer !== null ? $proposer->name : '';
 
@@ -515,11 +483,9 @@ trait ResolvesTimetableTimeline
      * @return array<string, mixed>
      */
     /**
-     * The SHORT venue label law (mock-statics-die G1(b), 2026-10-27 — the
-     * ReasonLabel/titleCase display-law precedent, server-stamped):
-     * trims the trailing room-code suffix, then swaps the lab family's
-     * full word — `Computer Laboratory 5` → `Computer Lab 5`;
-     * `Tutorial Room B002` → `Tutorial Room`.
+     * Short venue label: drop the trailing room-code suffix and use the lab
+     * family's short name. `Computer Laboratory 5` becomes `Computer Lab 5`, and
+     * `Tutorial Room B002` becomes `Tutorial Room`.
      */
     protected static function shortVenueName(?string $roomName, string $roomCode): string
     {

@@ -137,13 +137,10 @@ class ApiReadController extends Controller
 
         $dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-        /* SDD span-aware-approval-flow T1: the row computations are the
-           shared `ReplacementRequestMapper` (§10.0.6 promotion). Its span
-           read is DATA-DRIVEN — PENDING and APPROVED rows read the junction's
-           min/max (D4/Q3=A), legacy anchor-only rows fall back to the anchor
-           byte-identically (the prior pending-only junction map retires).
-           This consumer keeps its byte shape: no requester/badge keys, its
-           compact cohort labels + STUDENT_COUNTS map and float duration. */
+        /* The row computations come from the shared mapper. It reads spans from
+           the slot links for pending and approved rows, and falls back to the
+           anchor when there are none. This endpoint keeps its own response shape,
+           including the compact cohort labels and float duration. */
         $requests = ReplacementRequest::query()
             ->with(['classSession.module', 'classSession.venue', 'classSession.cohorts.programme',
                 'replacementTimeSlot.venue', 'proposer', 'approver'])
@@ -633,10 +630,8 @@ class ApiReadController extends Controller
             }
         }
 
-        // Full-block span cover (design D7.4, round-4 🔴2b): pending rows mark
-        // anchor..anchor+span−1 via the junction (tails are NOT bookable via
-        // API); the approved bucket keeps the legacy anchor join (round-5 🟡 —
-        // dormant at HEAD, preserved for the approval change).
+        // A pending block marks every cell it covers, not just its anchor. Approved
+        // rows still use the anchor join.
         $pendingSpans = DB::table('replacement_requests')
             ->join('replacement_request_slots', 'replacement_requests.id', '=', 'replacement_request_slots.replacement_request_id')
             ->join('time_slots', 'replacement_request_slots.time_slot_id', '=', 'time_slots.id')
@@ -670,11 +665,9 @@ class ApiReadController extends Controller
             }
         }
 
-        /* Full-block span read (SDD span-aware-approval-flow D4 item-4, grill
-           Q3=A): APPROVED rows read the junction min/max — an approved 2h span
-           marks the FULL run (state 4), not the anchor's 30 min. Legacy
-           anchor-only approved rows fall back through the span helper's
-           data-driven rule (junction empty → anchor). */
+        /* An approved block reads the links' earliest start and latest end, so a
+           two-hour replacement marks all four cells. Rows without links fall back
+           to the anchor. */
         $replacementRequests = DB::table('replacement_requests')
             ->leftJoin('replacement_request_slots', 'replacement_requests.id', '=', 'replacement_request_slots.replacement_request_id')
             ->join('time_slots', 'replacement_requests.replacement_time_slot_id', '=', 'time_slots.id')

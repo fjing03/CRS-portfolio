@@ -7,19 +7,17 @@ use App\Models\TimeSlot;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Full-block approval validity (SDD span-aware-approval-flow, design D6 /
- * spec decision-flow R4): THE shared predicate for the PL queue's
- * `slotValidity` badge AND the approve/reject actions' stale-slot re-check —
- * one class, zero drift (Q11).
+ * Whether a request can still be decided. The approval queue's badge and the
+ * approve and reject actions share it, so both tell the user the same thing.
  *
- * The PINNED 2-case map (no third case):
- *   (a) the request row moved (status ≠ pending) → reason 'already decided';
- *   (b) span drift (junction member missing / status ≠ pending) → the
- *       EXISTING `slot_not_available` named-time copy — the exact strings the
- *       submit path renders (see notAvailableMessage; a structural test pins
- *       the equality against ReplacementArrangement's conflictText).
- * Day-end/holiday facts cannot change mid-flight (static rows). The version
- * leg NEVER evaluates at render — it surfaces via the flip guard only.
+ * There are two cases:
+ *  - the request is no longer pending, which reads as already decided;
+ *  - the block drifted: a linked cell is missing or no longer pending, so the
+ *    message names the time that conflicts, using the same wording the submit path
+ *    shows.
+ *
+ * Holidays and day ends cannot change while a request waits. The version check
+ * runs when the cell is updated, not when the page renders.
  */
 final class ApprovalValidity
 {

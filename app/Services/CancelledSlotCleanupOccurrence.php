@@ -3,15 +3,14 @@
 namespace App\Services;
 
 /**
- * ONE cancellation pair assembled for the cleanup inventory (SDD
- * cancelled-slot-reuse, design D9): the evidence pair, the shared planner's
- * classification of the whole occurrence, the include/exclude decision and
- * the scoped raw facts the fingerprint covers.
+ * One cancellation pair prepared for the cleanup: its evidence, the planner's
+ * classification of the whole occurrence, whether it is included, and the facts
+ * the fingerprint covers.
  *
- * `included` is true only for a clean, unambiguous, releasable occurrence —
- * everything else is reported and excluded as a WHOLE occurrence with its
- * reason (evidence contradiction, plan refusal, missing session row). The
- * release may touch ONLY the `original` cells of included occurrences.
+ * `included` is true only for a clean occurrence with no ambiguity. Everything
+ * else is excluded as a whole, with its reason: contradictory evidence, a refused
+ * plan, or a missing class row. A release may touch only the original cells of an
+ * included occurrence.
  */
 final class CancelledSlotCleanupOccurrence
 {

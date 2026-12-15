@@ -1,9 +1,7 @@
-{{-- ⋅ Select a Session modal — SDD arrange-intent-session-choice (design D2) ⋅
-     House-consistent with the shared detail-sheet shell: .modal--detail
-     (left title + subtitle), .detail-group/.detail-group-title/.detail-row
-     definition rows, .filter-select inputs, plain .modal-footer — all from
-     theme.css; bottom-sheet ≤768px comes free from the shared responsive
-     rules. State is driven by the page script (openIntentSessionModal). --}}
+{{-- Select a Session: built from the shared detail-sheet parts (title and
+     subtitle, definition rows, select inputs, and the plain footer), and the phone
+     bottom sheet comes from the shared responsive rules. The page script controls
+     its state. --}}
 <div class="modal-overlay" id="intentSessionModal" style="display:none" onclick="intentOverlayClose(event)">
     <div class="modal modal--detail">
         <div class="modal-header">

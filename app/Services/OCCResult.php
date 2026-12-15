@@ -20,9 +20,8 @@ final readonly class OCCResult
     }
 
     /**
-     * Full-block extension (SDD full-block-reservation, design D6): the
-     * NO-kind-param shape stays — the failing-kind stamps action-side (a raced
-     * row always exists; the action reads these keys into its flat return).
+     * Keep this shape: the failing kind is set by the caller of the reservation,
+     * because a raced cell always leaves a row behind.
      */
     public static function conflict(
         string $reason,

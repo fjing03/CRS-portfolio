@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    {{-- SDD notifications-real-bridge: the durable mark-read fetch reads this token (data-shape patch only). --}}
+    {{-- The mark-read request reads this token. --}}
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Class Replacement System')</title>
     @include('partials.ui-page-loader-styles')
@@ -49,8 +49,8 @@
 
     <script src="/js/mock-data.js?v={{ filemtime(public_path('js/mock-data.js')) }}"></script>
     <script src="/js/ui-common.js?v={{ filemtime(public_path('js/ui-common.js')) }}"></script>
-    {{-- R-3 (round-3): role-aware logo target — each page declares its home;
-         navigateHome() reads this, falling back to the welcome view --}}
+    {{-- The logo links to the page's own home, which each page declares. The helper
+         falls back to the welcome view. --}}
     <script>window.PAGE_HOME = '{{ $homeUrl ?? '/' }}';</script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {

@@ -10,11 +10,8 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * FR 2.13 — the proposing lecturer is notified when their request is
- * approved or rejected (SDD span-aware-approval-flow, design D8). All the
- * decision facts are CAPTURED AT QUEUE TIME (spec notifications R1#2) —
- * the constructor takes the pre-release snapshot; the mail body never
- * re-reads a (deleted) junction for a rejected row.
+ * Tell the proposing lecturer whether the request was approved or rejected.
+ * Capture the schedule when queueing because rejection removes the slot links.
  */
 final class ReplacementDecided extends Mailable implements ShouldQueue
 {

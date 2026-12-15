@@ -1,29 +1,24 @@
-{{-- ui-print-sheet — the paper's table (SDD timetable-print-v2, 2026-11-16).
+{{-- ui-print-sheet: the paper's table.
 
-     THE PAPER IS ITS OWN TABLE, painted by the SAME buildTimetableGrid() the screen
-     uses, through its opt-in `print` flag and its own four ids (design §1/§4). It is
-     not a restyle of #timetable: a print CSS pass can only subtract, and the normal
-     view prints a semester the screen never shows (proposal D1).
+     The paper is its own table, drawn by the same builder as the screen through its
+     print flag and its own ids. It is not a restyle of the screen grid, because print
+     CSS can only hide things, and the paper prints a whole semester the screen never
+     shows.
 
-     Where it goes: AFTER the page's own #timetable wrapper, so `.first()` selectors in
-     the existing suites keep finding the screen grid, and with its OWN class
-     vocabulary (.print-table / .print-block / …) so the page-wide `.event-block` /
-     `.timetable` scans in venue-status-parity / venue-note-privacy / venue-db do not
-     gain a block (design §2.1).
+     It sits after the screen grid so existing selectors still find the screen table,
+     and it uses its own classes so page-wide block scans do not count it.
 
-     Off-viewport but LAID OUT — never `display: none`: the fit pass measures this
-     sheet at the paper's content width, so it needs a real layout. `visibility` keeps
-     it invisible and unfocusable without costing the measurement (design §5.1).
+     It stays off screen but laid out, never hidden with `display: none`, because the
+     fit pass measures it. Visibility keeps it invisible and unfocusable while still
+     measurable.
 
-     The KEY closes the sheet, under the table (user, 2026-11-17): the prototype puts
-     it at the bottom, where a reader checks a colour after reading the grid rather
-     than above it between the header and the first row. It is the paper's OWN three
-     chips — `Available` is screen-only and `Pending` never prints — and in the normal
-     view the status chips go. The ownership hint stays where ownership is shown.
+     The key sits under the table, where a reader checks colours after reading the
+     grid. It lists the paper's own states; available is screen only and pending never
+     prints.
 
-     #printEmpty is the paper's own empty panel: when the print set is empty the shared
-     builder hides the table and shows this instead, so a week whose only blocks are
-     pending prints the truth rather than a blank sheet (PR-11). --}}
+     When the print set is empty the shared builder hides the table and shows the
+     empty panel, so a week whose only blocks are pending prints the truth instead of
+     a blank sheet. --}}
 @php
     /* The paper key. Three chips, always — `Available` is screen-only (blank paper
        also means held / too soon / holiday) and `Pending` never prints. */

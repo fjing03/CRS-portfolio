@@ -1,29 +1,17 @@
-{{-- ui-print-header — the paper's header (SDD timetable-print-v2, 2026-11-16).
+{{-- ui-print-header: the paper's header.
 
-     The requirement set is `ui-prototype/timetable-print-preview.html`'s DESIGN
-     CONTRACT block (ONE HEADER / ONE SHEET / the key). This partial only PLACES the
-     parts; the numbers live in theme.css's print region and are quoted from the
-     contract's own comments.
+     The parts come from the print preview's design contract, and the sizes live in
+     the print section of `theme.css`.
 
-     Structure (design §6.1): title + subtitle left · context centre · semester chip
-     and the TWO-PART week line right · then the three-chip key, with the ownership
-     hint on its own line under it.
+     Layout: title and subtitle on the left, context in the centre, the semester chip
+     and the two-part week line on the right, then the three-chip key with the
+     ownership hint below it.
 
-     WHO FILLS WHAT. Title, subtitle, context and the ownership flag are this page's
-     own values, passed in by the caller. The three nodes with ids are filled by the
-     page at build time (PrintSheet, design §8.2) so the paper can never disagree
-     with the screen:
-       #printSemester   copied from #semesterChip
-       #printWeekCount  `Week 5 of 14` — or `Week 1 ~ 14` in the normal view
-       #printWeekDates  `· 21 Sep 2026 ~ 27 Sep 2026` — or `(Whole Semester)`
+     The caller passes the title, subtitle, context, and ownership flag. The page
+     fills the three nodes with ids when it builds the sheet, so the paper cannot
+     disagree with the screen: the semester, the week count, and the week dates.
 
-     ONE HEADER, PRINTED ONCE: this sits outside the table, so it prints on the first
-     sheet only while the table's `thead` repeats (PR-06).
-
-     Print-only: `.ui-print-header` is laid out off-viewport and invisible on screen
-     (theme.css), which is also why the key is the paper's own three chips rather than
-     the screen's `.legend-bar` — the screen key keeps every chip it has today, five
-     on Venue included (PR-14). --}}
+     The header sits outside the table, so it prints once. --}}
 @php
     $printTitle = $printTitle ?? '';
     $printSub = $printSub ?? '';

@@ -13,39 +13,22 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * The ONE slot-release implementation (SDD cancel-whole-day, task T1;
- * SDD cancelled-slot-reuse A06 — the explicit cancellation-only policy).
+ * Release a request's slots. The three callers do not behave the same, so the
+ * policy is an argument rather than a silent choice:
  *
- * The three shipped callers (`CancelPendingRequest`, `RejectRequest`,
- * `AutoRejectRequest`) did NOT behave identically, so this helper takes the
- * POLICY as an argument instead of silently picking one:
+ *   strict   a missing or moved slot, or a lost version race, throws and rolls
+ *            the caller's transaction back, so nothing is half-released.
+ *   lenient  a drifted slot is skipped with no flip and no audit, and the request
+ *            still closes.
  *
- *   strict = true   a slot that is missing or no longer `pending`, or a flip that
- *                   loses the version race, THROWS — the caller's transaction
- *                   rolls back and nothing is half-released. (`RejectRequest`.)
- *   strict = false  a drifted slot is SKIPPED: no flip, no audit row. The request
- *                   still closes, exactly as cancel/auto-reject have always done.
+ * Cancellation may also release occupied cells (an approved landing booking),
+ * and only the batch cancellation accepts that. It requires the request's full
+ * claim to be valid, and refuses if another active request claims any of the
+ * cells, so a newer holder is never released.
  *
- * A06 — `$attachedLanding = true` is the CANCELLATION-ONLY opt-in (accepted
- * only by `CancelClassBatch`): the release set may hold PENDING **or
- * OCCUPIED** cells, so an approved request's landing booking can be freed
- * when its class is cancelled. The policy is strict by nature and refuses
- * the release (throw → caller's rollback) unless the request's FULL claim —
- * geometry AND state — is validated through
- * {@see OriginalOccurrenceReservation::validateRequestClaim()}, the canonical
- * request-claim law: an inactive request, an incoherent receipt run, a
- * midnight-wrapping fallback span or a stale/contradicting cell state all
- * refuse. On top of that, no OTHER active request (junction member or legacy
- * anchor/span fallback via the mapper) may claim a proven cell — a newer
- * holder is never released.
- *
- * Everything else is common and unchanged: the lock is ordered by id, every
- * flip is version-checked, and the junction rows are deleted before this
- * returns.
- *
- * The per-flip audit row is a caller concern (each family writes a different
- * `action`/`details`), so it arrives as a closure and is only called for slots
- * this helper actually freed.
+ * Locking is ordered by ID, every flip is version-checked, and the links are
+ * deleted before returning. Callers write their own audit rows, which is why the
+ * audit closure only runs for slots this helper actually freed.
  */
 final class ReleaseRequestSlots
 {

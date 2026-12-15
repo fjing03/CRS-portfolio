@@ -3,13 +3,11 @@
 namespace App\Services;
 
 /**
- * The structured outcome of one cleanup apply attempt (SDD
- * cancelled-slot-reuse, design D9, spec S28/S29).
+ * The outcome of a cleanup attempt.
  *
- * `applied = false` means the plan was refused or aborted BEFORE any lasting
- * write (gate refusal, drift abort, contention, stale member). `verification`
- * collects the post-commit receipt checks — an empty list is a clean receipt;
- * a finding after commit is reported loudly, never silently swallowed.
+ * When `applied` is false, the plan was refused or aborted before any lasting
+ * write. `verification` holds the checks made after commit: an empty list is a
+ * clean run, and a finding there is reported prominently rather than swallowed.
  */
 final class CancelledSlotCleanupResult
 {

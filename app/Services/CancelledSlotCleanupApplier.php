@@ -12,45 +12,23 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The transactional apply of ONE approved cleanup plan (SDD
- * cancelled-slot-reuse, design D9, spec S28).
+ * Apply one approved cleanup plan inside a transaction.
  *
- * Inside ONE transaction, in the D4 order:
+ * 1. Lock every scoped occurrence through the shared lock helper, including
+ *    excluded pairs whose class row still exists. The fresh plans must cover every
+ *    approved candidate, or the plan fails closed instead of locking out of order.
+ * 2. Rebuild the inventory inside the transaction.
+ * 3. Compare fingerprints. Any drift, or a missing planned row, aborts the whole
+ *    plan before a write, and a new dry run and approval are needed.
+ * 4. Release only the original cells of included occurrences, with exact
+ *    before-state checks.
+ * 5. Write one maintenance audit per released occurrence, with the operation ID and
+ *    each cell's before and after values. Never a second user cancellation, and
+ *    never for an occurrence that changed nothing.
  *
- *   1. the SHARED D4 lock boundary ({@see OccurrenceMutationLocks::lock()})
- *      for every scoped occurrence — included and excluded pairs alike,
- *      wherever the source session row still exists: transaction-level
- *      advisory locks on the source class-session ids, then the
- *      class_sessions, the consulted requests and the full slot union
- *      (original cells, landing cells, duplicates, out-of-range rows,
- *      receipt runs, fallback anchors), each ascending. The approved
- *      candidate union must come back fully covered by the fresh plans —
- *      anything uncovered is ownership evidence the shared planner no
- *      longer reads, and the plan fails closed rather than acquiring extra
- *      out-of-order locks;
- *   2. a FRESH inventory re-run ({@see CancelledSlotCleanupInventory});
- *   3. the fingerprint compare: ANY drift in ANY scoped ownership input — a
- *      slot version, a protected claim, an exception field, an audit row,
- *      a new or vanished occurrence — or any missing planned identity
- *      aborts the ENTIRE plan before a single write (a new dry-run and a
- *      new approval are then required);
- *   4. only approved included occurrences release their `original` cells,
- *      through the shared release action, under exact before
- *      status/owner/version conditions;
- *   5. one LEGAL maintenance audit per released occurrence
- *      (`class_cancelled` with `details.maintenance = true`, the operation
- *      id and the per-cell before/after/no-op receipt) — never a second user
- *      cancellation, and never for a zero-change occurrence.
- *
- * Notifications are never emitted: the maintenance receipt must not fan out.
- * After commit, every changed cell, protected row, exception, request link
- * and other week is re-read and verified; findings are reported, never
- * repaired here.
- *
- * The D4 lock step is DELEGATED to the cancellation lane's shared
- * `OccurrenceMutationLocks::lock()` helper — one namespace, one ordering
- * law, no second copy. The fingerprint gate stays here: the helper's
- * re-plans never replace the mandatory fresh inventory compare.
+ * No notifications are sent. After commit, every changed cell, protected row,
+ * exception, and link is read again and verified; findings are reported, never
+ * repaired.
  */
 final class CancelledSlotCleanupApplier
 {

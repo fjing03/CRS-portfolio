@@ -3,14 +3,13 @@
 namespace App\Services;
 
 /**
- * One expected 30-minute cell of an original class occurrence and its
- * classification evidence (SDD cancelled-slot-reuse, design D3).
+ * One expected half-hour cell of an original class occurrence, with the evidence
+ * for its classification.
  *
- * `reason` carries the refusal key for missing/ambiguous entries;
- * `heldByRequestId` names the live owner for request-held entries.
+ * `reason` explains a missing or ambiguous cell, and `heldByRequestId` names the
+ * request that holds it.
  *
- * Its own PSR-4 file on purpose — the apply brief warns against relying on
- * co-file load order for new code (the multi-class co-files are the trap).
+ * This class lives in its own file so loading order never matters.
  */
 final class OriginalOccurrenceEntry
 {

@@ -1,20 +1,17 @@
 {{--
-    The Print dialog (amendment 1 to SDD timetable-print-v2, 2026-11-16).
+    The Print dialog.
 
-    Why a dialog at all: the paper can now be printed for THIS week or for the WHOLE
-    SEMESTER, and the two settings that decide it (which weeks, and whether only normal
-    classes) belong to printing alone — so they live here instead of in the page chrome.
-    The Normal Class switch used to sit in the week row; it moved in, which also gave the
-    phone week row its width back (task 8's T16d #3 measures that box).
+    A dialog exists because the paper can print this week or the whole semester, and
+    those two settings belong to printing alone rather than to the page toolbar. The
+    Normal Class switch moved here from the week row, which also gives the phone week
+    row its width back.
 
-    House rules: the same .modal-overlay / .modal / .modal-header / .modal-body /
-    .modal-footer families as the details pop-ups (the 2026-11-10 modal-consistency law),
-    tokens only, no new dependency. The overlay ALSO carries .print-modal-overlay, which
-    the print stylesheet hides: under this flow every print happens with the dialog open,
-    so without that rule the overlay would print over the sheet.
+    It uses the same modal families as the detail pop-ups, theme tokens only, and no
+    new dependency. The overlay also carries a print-only class that the print
+    stylesheet hides, because every print happens with the dialog open.
 
-    Nothing here prints on its own. The header's printer button opens it; only the Print
-    button at the foot calls window.print() (PrintSheet owns both, public/js/ui-common.js).
+    Nothing prints by itself. The header's printer button opens the dialog, and only
+    the dialog's Print button calls print.
 --}}
 <div class="modal-overlay print-modal-overlay" id="printModal" role="dialog" aria-modal="true" aria-labelledby="printModalTitle" style="display:none">
     <div class="modal modal--print">

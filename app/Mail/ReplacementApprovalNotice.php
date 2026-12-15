@@ -10,9 +10,8 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * FR 1.9 — the affected cohort's students are notified when an approval
- * updates their timetable (SDD span-aware-approval-flow, design D8; each
- * cohort = its own queued job, no ordering contract with ReplacementDecided).
+ * Tell affected students when an approved replacement changes their timetable.
+ * Student and lecturer notices can arrive in either order.
  */
 final class ReplacementApprovalNotice extends Mailable implements ShouldQueue
 {

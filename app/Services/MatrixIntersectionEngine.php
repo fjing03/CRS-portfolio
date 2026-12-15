@@ -24,10 +24,8 @@ final class MatrixIntersectionEngine
     private const DURATION_STEP = 30;
 
     /**
-     * SDD venue-restrictions-enforcement: the headcount+type PREVIEW flavor —
-     * its API readers treat this as an audit surface; the AUTHORITATIVE
-     * session-scoped admission is `sessionVenueEligible()` (module-
-     * conditioned, via `validateSlot(..., $session)`).
+     * Preview common slots by capacity and session type. Booking checks with a
+     * specific session also apply the module-specific room rules.
      *
      * @param  array<int, int>  $cohortIds
      * @return array<int, array{
@@ -112,14 +110,8 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * Busy ranges (lecturer + cohorts) for one week — read-only view for UI
-     * cell-state derivation (D4 rule 1: "excluded by engine busy vectors" renders
-     * occupied). Same semantics as findAvailableSlots; no behaviour change.
-     *
-     * arrangement-slot-ownership-legend: the rows now carry `mine` too. This
-     * pass-through takes no viewer, so its cohort rows keep the default
-     * (`mine = false`); its only readers (`findAvailableSlots()`, the anchor
-     * path, the arrangement payload) read `day/start/end` only.
+     * Read lecturer and cohort busy ranges for one week. Without a viewer ID the
+     * cohort ranges are not marked as the viewer's own.
      *
      * @param  array<int, int>  $cohortIds
      * @return array<int, array{day: int, start: string, end: string, room: string, mine: bool, status?: string, arms?: list<string>}>
@@ -172,16 +164,9 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * Validate a single time-slot cell against the same vectors as
-     * findAvailableSlots(). The slot's own week/semester is the evaluation
-     * context; $weekNumber must match the slot's week. Throws
-     * ModelNotFoundException when the slot does not exist.
-     *
-     * Full-block extension (SDD full-block-reservation, design D4): $span
-     * evaluates the SAME vectors for EVERY slot in the plan
-     * (anchor..anchor+span−1, 30-min steps, same day — the resolve step
-     * guarantees the run fits the grid, so no separate day-end check here).
-     * The default (span = 1) keeps every existing caller byte-identical.
+     * Check each half-hour in the block against the lecturer, cohort, and venue
+     * rules. Use the anchor's week and semester. The caller has already resolved
+     * the grid cells, so this check does not look for missing cells or day boundaries.
      *
      * @param  array<int, int>  $cohortIds
      */
@@ -215,18 +200,13 @@ final class MatrixIntersectionEngine
         $lecturerBusy = $this->lecturerBusyRanges($anchor->semester_id, $lecturerId, $anchor->week_number);
         $cohortBusy = $this->cohortBusyRanges($anchor->semester_id, $cohortIds, $anchor->week_number);
         $headcount = $this->requiredHeadcount($cohortIds);
-        /* SDD venue-restrictions-enforcement: with the submitting session in
-           hand, the venue admission is the ONE matrix read (module-conditional
-           labs / the B006 widening / R6 population / R2 — design D3); WITHOUT
-           it the historic headcount+type read stands byte-identical. */
+        // Session-specific bookings use the full venue rules; previews use capacity and type.
         $venueOk = $session !== null
             ? $this->sessionVenueEligible($session, Venue::query()->findOrFail($anchor->venue_id))
             : $this->eligibleVenues($headcount, $sessionType, $anchor->venue_id) !== [];
 
         for ($k = 0; $k < $span; $k++) {
-            // Anchor on k = 0 keeps the original semantics byte-identical; the
-            // k > 0 cells are virtual (same resolve shape the OCC locks: 30-min
-            // steps from the anchor's own grid row).
+            // Derive each time range from the anchor, matching the slots the validator locks.
             $slot = $k === 0
                 ? $anchor
                 : new TimeSlot([
@@ -303,18 +283,9 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * Busy ranges for a lecturer in a given week, minus that week's class exceptions.
-     * Public: also feeds the arrangement grid's D4-rule-1 occupied rendering.
-     *
-     * SDD makeup-busy-vector (2026-10-27, redesign D2): the vector gains the
-     * OWNER-scoped make-up layer — the lecturer's own replacement make-up
-     * slots (any status pending|approved, the rr's class_session is theirs).
-     * Venue/cohort axes stay out of THIS function (they're separate checks
-     * — the user's laws: independently checked, mutually different).
-     *
-     * arrangement-slot-ownership-legend (2026-11-06): every row is `mine = true`
-     * — this vector IS the viewer's own calendar, which is what decides the
-     * cell's border thickness (3px = yours).
+     * Include the lecturer's regular classes without exceptions and their pending
+     * or approved replacements. The arrangement grid marks these as the viewer's
+     * own conflicts. Cohort and venue conflicts are checked separately.
      *
      * @return array<int, array{day: int, start: string, end: string, room: string, mine: bool, status?: string, arms?: list<string>}>
      */
@@ -327,16 +298,11 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * The class-side ranges (the pre-lane shape — the only source before the
-     * SDD makeup-busy-vector extends it into its own reader). `mine = true`:
-     * these ARE the lecturer's own classes.
+     * Regular classes on the lecturer's own calendar, excluding exceptions that week.
      *
      * @return array<int, array{day: int, start: string, end: string, room: string, mine: bool}>
      */
-    /* SDD tidy-arrangement-cell-tooltips round 5: the ranges gain `room` —
-       the payload's holder labels key by (week, day, start, end, room) so
-       two DIFFERENT classes that share an exact (day, start, end) pair at
-       different rooms can never collide into one label lookup. */
+    // Holder labels include the room so classes at the same time in different rooms stay distinct.
     private function classSessionRangesForLecturer(int $semesterId, int $lecturerId, int $weekNumber): array
     {
         return DB::table('class_sessions')
@@ -351,21 +317,14 @@ final class MatrixIntersectionEngine
                 'end' => (string) $row->end_time,
                 'room' => (string) $row->room_code,
                 'mine' => true,
-                // SDD arrangement-cell-state-labels D1 (user 2026-11-07): this
-                // vector IS the viewer's own calendar — the cell label says so
-                // ("Your Conflict") without parsing any holder text.
                 'arms' => ['own'],
             ])
             ->all();
     }
 
     /**
-     * The OWNER-scoped make-up layer (SDD makeup-busy-vector D2): the
-     * lecturer's own replacement_request make-ups — the pending AND the
-     * approved alike, joined through the rr chain; the double filter
-     * (time_slots.status AND replacement_requests.status) holds against the
-     * drift both ways: a cancelled rr with slots still pending loses, a
-     * released slot loses.
+     * Include the lecturer's replacement slots only while both the request and slot
+     * are active. This excludes released slots and stale holds on cancelled requests.
      *
      * @return array<int, array{day: int, start: string, end: string, room: string, mine: bool, status?: string, arms?: list<string>}>
      */
@@ -405,20 +364,8 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * Union of busy ranges across target cohorts (overlapping ranges among cohorts count once).
-     * Public: also feeds the arrangement grid's D4-rule-1 occupied rendering.
-     *
-     * SDD makeup-busy-vector (2026-10-27, design D2): the vector gains the
-     * COHORT-side make-up layer — ANY lecturer's make-up whose rr's
-     * class_session belongs to one of the target cohorts enters
-     * (ownerless join — the cohorts are shared user-groups; the class-side
-     * row shape already rides cooldowns from every lecturer).
-     *
-     * arrangement-slot-ownership-legend (2026-11-06): the rows carry `mine`, but
-     * "mine" here can only come from a make-up whose PROPOSER is the viewer —
-     * this vector is the cohorts' shared calendar, not the viewer's own. Pass
-     * `$viewerId` to tell those apart; without it (enforcement callers) every
-     * row is `mine = false`, which they never read.
+     * Merge busy ranges for the target cohorts, regardless of which lecturer
+     * teaches them. Mark a replacement as the viewer's own only if they proposed it.
      *
      * @param  array<int, int>  $cohortIds
      * @return array<int, array{day: int, start: string, end: string, room: string, mine: bool, status?: string, arms?: list<string>}>
@@ -432,7 +379,7 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * The class-side ranges (the pre-lane shape).
+     * Regular classes shared by the target cohorts, excluding exceptions that week.
      *
      * @param  array<int, int>  $cohortIds
      * @return array<int, array{day: int, start: string, end: string, room: string, mine: bool, status?: string, arms?: list<string>}>
@@ -459,10 +406,8 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * The COHORT-side make-up layer (SDD makeup-busy-vector D2): the
-     * make-ups whose rr's class_session carries one of the target cohorts —
-     * OWNERLESS (any lecturer's make-up for a shared cohort blocks the
-     * cohort's other bookings, the user's (b) law).
+     * A pending or approved replacement blocks every cohort on the request,
+     * regardless of who proposed it.
      *
      * @param  array<int, int>  $cohortIds
      * @return array<int, array{day: int, start: string, end: string, room: string, mine: bool, status?: string, arms?: list<string>}>
@@ -533,12 +478,7 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * SDD venue-restrictions-enforcement (design D3): the SESSION-scoped
-     * venue admission — capacity vs the session's own headcount AND the ONE
-     * matrix read (`LectureSessionCatalog::sessionAllowedForVenue`). The
-     * authoritative OCC-time flavor (`validateSlot` + the blocked-venues
-     * payload consume it); `findAvailableSlots` keeps the headcount+type
-     * preview contract (its API readers treat it as an audit surface).
+     * Apply the room rules and the session's actual headcount when checking a booking.
      */
     public function sessionVenueEligible(ClassSession $session, Venue $venue): bool
     {
@@ -554,12 +494,8 @@ final class MatrixIntersectionEngine
     }
 
     /**
-     * Venues that satisfy Vector 4 (SDD lt-venue-capacity-rule D2): the
-     * CANONICAL room_type rule map admits the session type AND capacity
-     * >= headcount. The venues.allowed_session_types CSV column no longer
-     * gates booking — it stays reference inventory (ApiReadController's
-     * direct audit read is untouched). A provided $venueId is FILTERED TO,
-     * not trusted — it must still pass both checks.
+     * Use the room-type map and capacity to find eligible venues. The inventory's
+     * allowed_session_types field is informational. A requested venue must still qualify.
      *
      * @return array<int, string> venue id => room_code
      */
@@ -572,7 +508,7 @@ final class MatrixIntersectionEngine
         }
 
         $mapRow = app(LectureSessionCatalog::class)->ruleMap()[$sessionType] ?? [];
-        $allowedRoomTypes = is_array($mapRow) ? $mapRow : [];   // the rule-map values are type rows (the repealed b005_* string keys are gone)
+        $allowedRoomTypes = is_array($mapRow) ? $mapRow : [];
 
         return $query
             ->get(['id', 'room_code', 'capacity', 'room_type'])

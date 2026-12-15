@@ -5,9 +5,8 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Input shape for submitting a replacement request (FR 2.9). Livewire
- * components validate the payload with Validator::make($payload, static::rules())
- * (design D8); state/authorization invariants live in SubmitReplacementRequest.
+ * Input rules for submitting a replacement request. Page components validate the
+ * payload with these rules; state and ownership checks live in the submit action.
  */
 final class StoreReplacementRequest extends FormRequest
 {

@@ -13,35 +13,22 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * THE shared request-row mapper (SDD span-aware-approval-flow — design D5 /
- * spec display-reads R3; the §10.0.6 promote-on-3rd-duplicate extraction).
+ * Builds request rows for the approval queue, the JSON API, notification text, and
+ * the My Replacements page from one implementation.
  *
- * Owns the computations that the row readers used to duplicate, now used by
- * the PL queue, the JSON API, the notification composer and the merged
- * My Replacements page:
+ * It reads the block span from the slot links for any status, and falls back to
+ * the anchor slot when no links exist: a legacy pending row, or a decided row
+ * whose links were released. It also reads the class identity (dates, days,
+ * times, venue, course keys) and the validity or conflict text.
  *
- *  - THE DATA-DRIVEN span read (junction min/max) — for ANY request status
- *    (approved reads the junction too, Q3=A); whenever the junction yields NO
- *    range (legacy pending anchor-only rows, rejected/cancelled after their
- *    release deletes the receipt), it falls back to the LEGACY anchor slot —
- *    one rule, never bucket-keyed (spec RR1 🔴).
- *  - the class-identity row (dates/days/times/venue/course keys).
- *  - slotValidity/conflictReason semantics (pending rows: the ApprovalValidity
- *    2-case map; decided rows: 'valid' + null — past contention, RR2 💡).
- *
- * Per-surface BYTE rules stay local to each consumer (their pinned output
- * shapes): the API keeps its STUDENT_COUNTS-based cohort map + float duration;
- * the history page keeps its spaced labels + int duration; the queue takes
- * the canonical toRow() verbatim. The consumers UNSET the two badge keys their
- * historical payload doesn't carry — the computation is shared, the shapes
- * stay byte-identical (their pinned tests prove it).
+ * Each caller keeps its own output shape, so the API, the history page, and the
+ * queue can differ in formatting without duplicating the computation.
  */
 final class ReplacementRequestMapper
 {
     /**
-     * The DISPLAY timezone (user 2026-10-19). The TRUTH now lives in
-     * `App\Support\LocalTime` (2026-11-04); this constant is kept as the
-     * compatibility mirror so existing readers keep working.
+     * Display timezone kept for existing readers. The time rules live in
+     * `App\Support\LocalTime`.
      */
     public const DISPLAY_TZ = LocalTime::TZ;
 
@@ -59,9 +46,7 @@ final class ReplacementRequestMapper
 
     private const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-    /** SDD notif-new-request-ux (the composer's desc/tip fact lines): the public
-     *  read of the private DAY_NAMES — the promote-on-3rd law (the day-name map
-     *  is now the mapper's; no consumer hardcodes its own). */
+    /** Public read of the day-name map, so no caller keeps its own copy. */
     public static function dayName(int|string $day): string
     {
         return self::DAY_NAMES[(int) $day] ?? '';
@@ -102,10 +87,9 @@ final class ReplacementRequestMapper
             return $stored;             // unreadable date — never guess Completed
         }
 
-        /* SDD local-calendar-rules (2026-11-08): compare CAMPUS dates, not the
-           UTC clock — between 00:00 and 08:00 MYT `today()` is yesterday, so a
-           class that has already happened kept reading Approved. String compare:
-           no midnight, no zone offset, no off-by-one. */
+        /* Compare campus dates rather than the UTC clock. Between midnight and
+           08:00 in Malaysia, a class that already finished would otherwise keep
+           reading as approved. */
         return Carbon::parse($date)->toDateString() < LocalTime::dateString()
             ? 'completed'
             : 'approved';
@@ -243,7 +227,7 @@ final class ReplacementRequestMapper
             return $status === 'pending' && $plPendingTail !== null ? $tip."\n".$plPendingTail : $tip;
         }
 
-        /* 2026-11-09 (student-side UI update, grill Q4=B): the student history
+        /* The student history
            prints the SAME labels as the staff table, so it needs a tip in a voice
            that is not the proposer's — a student never submitted the request, and
            "Your request" would be a lie on their page. The labels stay identical;
@@ -287,7 +271,7 @@ final class ReplacementRequestMapper
             return null;
         }
 
-        // SDD local-calendar-rules: the campus calendar (both sides read as MYT days)
+        // Both sides compare as campus days.
         $days = (int) abs(LocalTime::daysSince($date));
 
         return $days <= 0 ? 'today' : ($days === 1 ? '1 day ago' : $days.' days ago');
@@ -317,9 +301,8 @@ final class ReplacementRequestMapper
             $conflictReason = null;
         }
 
-        // request-completed-status R2 (C3): the PL queue AND the JSON API read
-        // the one derived status — an approved request whose replacement class
-        // has already happened reads 'Completed' (C1/C2, nothing stored).
+        // An approved request whose replacement class has already happened reads
+        // as completed. The status is derived, never stored.
         $statusKey = $this->effectiveStatus($r, $semesterStart);
         $prettyStatus = ucfirst($statusKey);
 
@@ -444,18 +427,13 @@ final class ReplacementRequestMapper
     }
 
     /**
-     * span()'s step 2, extracted (replacement-merge-one-table T1, 2026-11-04) so
-     * the batch caller reuses the body instead of copying it: the anchor slot
-     * (`replacement_time_slot_id`) is the surviving evidence for a
-     * junction-less request — a cancelled or rejected arrangement, whose
-     * junction rows the release actions delete.
+     * Read the span for one request, falling back to its anchor slot when the
+     * links are gone. A rejected or cancelled arrangement loses its links during
+     * release, so the anchor is the only surviving evidence.
      *
-     * SDD replacement-span-persistence D3 (user 2026-11-07): the anchor is ONE
-     * 30-minute cell, so on its own it under-reported every multi-cell proposal
-     * (request #24 read 30 min instead of 1 h, #37 30 min instead of 2 h). The
-     * request now stores its block width, and `$span` grows the end from the
-     * anchor's own start. A null `$span` (a row the backfill could not resolve)
-     * keeps the old single-cell shape — no display moves without a value.
+     * The anchor alone is a single half-hour cell, so a multi-cell request also
+     * stores its width and the end grows from the anchor's start. A null width
+     * keeps the single-cell shape.
      *
      * @return array{week: int, day: int, venue_id: int, start: string, end: string, count: int}|null
      */
@@ -596,11 +574,8 @@ final class ReplacementRequestMapper
     }
 
     /**
-     * SDD notif-new-request-ux (design §7's promotion): the span→strings body
-     * — the 3rd request-display consumer (history, the API adapter, now the
-     * notif composer) rides ONE format source. Keys: date/time (the legacy
-     * SPACED en-dash form for the history consumers), week, day, venue
-     * (room_code), venueName (room_name or null).
+     * Turn a span into display strings for the history page, the API, and the
+     * notification text. Times keep the spaced form the history rows use.
      *
      * @param  array{week: int, day: int, venue_id: int, start: string, end: string}|null  $span
      * @return array{date: ?string, time: ?string, week: ?int, day: ?string, venue: ?string, venueName: ?string}
@@ -626,7 +601,7 @@ final class ReplacementRequestMapper
 
     /**
      * The email schedule line — `Mon, 9 Nov 2026, 1:30 PM ~ 3:30 PM`
-     * (audit #29). Display only: `stringsFromSpan()` keeps its ISO date and
+     * Display only: `stringsFromSpan()` keeps its ISO date and
      * 24-hour span for the page consumers.
      *
      * @param  array{week: int, day: int, start: string, end: string}|null  $span
@@ -676,12 +651,8 @@ final class ReplacementRequestMapper
     }
 
     /**
-     * SDD notif-new-request-ux (design §3): the BATCH span read — ONE join
-     * query for a whole request-id set, grouped into span()'s first/last
-     * shape. Never called per-row on a 10 s poll. NOTE: the joined tables are
-     * `replacement_request_slots`/`time_slots` — neither contains the
-     * substring `replacement_requests` (the ONE-QUERY law test counts the
-     * requests-mentioning SQL; verified in the design §3 [query budget]).
+     * Read spans for many requests in one join query, grouped into the same shape
+     * as `span()`. Not for per-row use.
      *
      * @param  array<int, int>  $requestIds
      * @return array<int, array{week: int, day: int, venue_id: int, start: string, end: string, count: int}>

@@ -1,5 +1,4 @@
-{{-- Livewire full-page view (SDD wire-backend-into-refactored-ui). Read-only
-     student page: sessions + request statuses (FR 1.2/1.3). --}}
+{{-- Student timetable: read-only, showing sessions and request statuses. --}}
 
 @section('title', 'Student My Timetable')
 
@@ -64,12 +63,11 @@
     <!-- ─── Grid Wrapper ─── -->
     @include('partials.ui-grid-table')
 
-    <!-- ─── Print surfaces (SDD timetable-print-v2, 2026-11-16) ───
-         A student is a person too, so the ID prints; the subtitle names the cohort
-         (the app's em dash when there is none). Read-only: nothing here is a control.
+    <!-- Print surfaces. A student is a person, so the ID prints, and the subtitle
+         names their cohort. Read-only: nothing here is a control.
 
-         Some fictional student names already contain the matching ID. Add it
-         after the name only when it is not already present. -->
+         Some fictional names already contain the ID, so add it only when it is not
+         already there. -->
     @php
         $printStudentName = (string) (auth()->user()?->name ?? '');
         $printStudentNumber = (string) ($studentNumber ?? '');
@@ -280,11 +278,9 @@
                 return null;
             }
 
-            /* ═══ The paper (SDD timetable-print-v2, 2026-11-16) ═══
-               Same two-table shape as the staff page. A student reads the COURSE in the
-               centre and the lecturer's surname in the corner; nothing here is theirs to
-               own, so the paper draws no ownership split (the key's ownership line is
-               Cohort/Venue only — contract ONE HEADER). */
+            /* The printed sheet matches the staff page. A student reads the course
+               in the centre and the lecturer's surname in the corner. Nothing here is
+               theirs to own, so the paper has no ownership split. */
             function printBlockShape(e) {
                 return {
                     cornerLeft: e.venue,

@@ -36,9 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectGuestsTo(fn (Request $request) => route('login.student'));
 
-        // SDD login-access-403 (2026-11-07): the `guest` middleware (both login
-        // pages, and Fortify's own /login + password-reset views) sends a
-        // signed-in user to their role's default page instead of the bare `/`.
+        // The guest middleware sends a signed-in user to their role's page when
+        // they open a login page.
         $middleware->redirectUsersTo(fn (Request $request) => DefaultPage::for($request->user()));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

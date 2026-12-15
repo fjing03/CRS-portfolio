@@ -24,10 +24,9 @@ class StudentMyTimetable extends Component
     #[Title('Student My Timetable')]
     public function mount(): void
     {
-        /* SDD student-side-health-check S4 (2026-11-08): a notification links
-           here with `?week=N` (1-based, the same number the row carries), so the
-           student lands on the week the notice is about. Anything else — no
-           param, a non-number, a week outside the semester — keeps "today". */
+        /* A notification links here with the week it is about, so the student
+           lands on that week. A missing, non-numeric, or out-of-range week keeps
+           the current week. */
         $requested = (int) request()->query('week', 0);
         $weeks = $this->timelineWeeks();
 

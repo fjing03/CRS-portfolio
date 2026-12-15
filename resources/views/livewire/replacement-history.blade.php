@@ -67,9 +67,8 @@
             font-weight: 700;
             color: var(--color-on-surface);
         }
-        /* 2026-11-09 (grill Q13=A): the two slots are now full 4-line blocks
-           (date / countdown / time+duration / venue), so the card STACKS them
-           instead of squeezing them side by side with an arrow. */
+        /* Each slot is a four-line block (date, countdown, time and length,
+           venue), so the card stacks them instead of placing them side by side. */
         .upcoming-card-slots {
             display: flex;
             flex-direction: column;
@@ -179,10 +178,9 @@
         }
 @endsection
 
-{{-- Real-data bridge (SDD wire-backend-into-refactored-ui): the mock
-     template runs UNCHANGED below except for the documented BRIDGE PATCH
-     marks. PAGE_DATA.replacementHistory carries the mock's exact row shape,
-     derived from the real DB (my cohort, approved + pending — FR 1.4). --}}
+{{-- The template below stays as it is, apart from the marked bridge patches.
+     PAGE_DATA carries its row shape from the database: this cohort, approved and
+     pending. --}}
 <div class="lw-page ui-cards-page replacement-countdowns">
     @include('partials.page-data-script', ['payload' => $payload])
 
@@ -331,10 +329,9 @@
 
         <!-- ─── Class detail modal (shared shell for DetailModal.render) ─── -->
         @section('modal-footer')
-            {{-- 2026-11-11 (SDD student-modal-staff-parity): the footer is STATIC and
-                 laid out by `.modal-footer`'s own space-between — Close LEFT, the jump
-                 RIGHT. The old page INJECTED the jump at the front of the rail, so the
-                 two buttons swapped sides between rows with and without a request. --}}
+            {{-- The footer lays itself out: Close on the left, the jump on the
+                 right. The page used to insert the jump at the front, so the two
+                 buttons swapped places between rows. --}}
             <button class="btn-outline" onclick="closeModal()">Close</button>
             {{-- the staff pop-up's own glyph and primary skin (one action, one icon) --}}
             <button class="btn-action" id="stJumpTimetableBtn" style="display:none" onclick="jumpToTimetable()">
@@ -422,10 +419,9 @@
                 (r.type ? ' <span class="cell-type-label">(' + UiLabels.classType(r.type, 'code') + ')</span>' : '');
         }
 
-        /* CONFLICT REASON — the CLASS's own cause. A calendar holiday keeps its
-           real name; every other exception reads the bare "Class Cancelled"
-           (user ruling, grill Q1=B: a student never sees the staff member's leave
-           type). No cause at all prints an em dash rather than a guess. */
+        /* The class's own conflict reason. A holiday keeps its name; any other
+           exception reads as class cancelled, because a student never sees the
+           lecturer's leave type. No reason prints a dash rather than a guess. */
         function reasonCell(r) {
             if (!r.conflictKind) return '<span class="cell-dash">\u2014</span>';
             /* 2026-11-11 (user): the badge names ONLY the kind; the detail rides
@@ -456,10 +452,9 @@
             return r.requestedAt ? 'Requested ' + r.requestedAt : '';
         }
 
-        /* ── R-2 (round-3): sortable columns — shared makeSortableHeader house
-           pattern (cf. request-approval / my-request-history). Null field =
-           the natural chronological order below; sort state is session-only
-           (the VIEW_KEY persists filters, not the sort). ── */
+        /* Sortable columns use the shared header helper. Without a field the table
+           keeps its chronological order, and the sort is not saved with the
+           filters. */
         /* 2026-11-09 (user brief "Student Side UI Update", six rulings on this
            list): the student table now mirrors the staff one —
              COURSE · LECTURER · ORIGINAL SLOT · CONFLICT REASON · REQUESTED SLOT ·
@@ -633,9 +628,8 @@
                week therefore also hides every row with no arrangement (r.req null). */
             const req = weekFilterValue('weekFilterRequested');
             const wReq = req === 'all' ? null : parseInt(req, 10);
-            /* 2026-11-09 (grill Q5=A): COMPLETED is the derived status, exactly as
-               the badge prints it — an approved request whose requested DATE has
-               passed. The filter and the badge therefore can never disagree. */
+            /* Completed means an approved request whose date has passed, matching
+               the badge, so the filter and the badge cannot disagree. */
             const hideCompleted = document.getElementById('hideCompleted').checked;
             const status = document.getElementById('statusFilter').value;
 
@@ -692,7 +686,7 @@
             }).join('');
             document.getElementById('upcomingGridWrapper').style.display = visible.length === 0 ? 'none' : '';
 
-            // ── Mobile cards: same facts, slots STACKED (2026-11-09 grill Q13=A) ──
+            // Mobile cards show the same facts with the slots stacked.
             const list = document.getElementById('upcomingList');
             list.innerHTML = visible.map(r => {
                 const pending = r.status === 'pending';
@@ -750,10 +744,9 @@
             const pending = r.status === 'pending';
             const sessionId = String(r.id).split(':')[0];
 
-            /* 2026-11-11 (SDD student-modal-staff-parity): this pop-up IS the staff
-               Replacement Details pop-up — same title, same subtitle shape, same
-               strip, same tab order, same row builders (DetailModal.row + ModalFacts),
-               so the two pages cannot drift apart in wording or order. */
+            /* This pop-up matches the staff replacement details pop-up: same title,
+               subtitle, strip, tab order, and row builders, so the two pages cannot
+               drift apart. */
             const countdownValue = (iso) => {
                 const d = workingDaysDiff(iso);
                 return '<span class="' + urgencyBandClass(d) + '">' + daysLeftLabel(d) + '</span>';
@@ -878,23 +871,16 @@
             const chipEl = document.getElementById('semesterChip');
             if (chipEl) chipEl.textContent = MockData.semester.chipText;
 
-            /* includeAll: the All Weeks option renderUpcoming() filters on.
-               Single writer = the shared helper (a page-side IIFE prepend used
-               to double it up after includeAll landed 2026-10-06, and the old
-               hand-inserted option also vanished on breakpoint re-populate).
+            /* includeAll adds the All Weeks option that the upcoming rows filter on.
+               One helper writes it, because a page-side copy doubled it and vanished
+               when the layout re-populated.
 
-               SDD student-side-health-check S7 (2026-11-08, user's option A):
-               this page opens on **All Weeks**. It used to open on the CURRENT
-               week, and since the filter hides every other week, a student whose
-               only replacement sat in a later week saw an empty table plus
-               0 / 0 / 0 cards — measured on both demo students (one approved in
-               week 8, one pending in week 9). The Today button + the week arrows
-               still narrow it to one week on demand.
+               The page opens on All Weeks. Opening on the current week hid every
+               other week, so a student whose only replacement sat later saw an empty
+               table and zero cards. Today and the week arrows still narrow it.
 
-               SDD student-class-replacements R3 (2026-11-09): a row is a CLASS
-               OCCURRENCE now, so `r.week` is the occurrence's OWN week and the
-               filter keys on it. (The All-option read "All Original Class Weeks"
-               until filters-button renamed it to the plain "All Weeks", 2026-11-15.) */
+               A row is a class occurrence, so the filter uses the occurrence's own
+               week. */
             populateWeekSelect('weekFilter', { selected: 'all', includeAll: true, allLabel: 'All Weeks' });
             /* the ADDED requested-week field — same builder, same "no filter" wording */
             populateWeekSelect('weekFilterRequested', { selected: 'all', includeAll: true, allLabel: 'All Weeks' });

@@ -21,15 +21,12 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 /**
- * Venue Timetable — real slot-level data (SDD: venue-timetable-db).
- * READ-only v1: grid, slot states, class details, summary — all from
- * time_slots/class_sessions. Booking arrives with Slice B (affordances
- * deliberately absent, honest hint instead).
+ * Venue Timetable: the grid, slot states, class details, and summary, all read
+ * from time slots and class sessions.
  *
- * Render-only (Slice A house pattern): week nav is the shared client-side
- * WeekNavigator over the all-weeks event map; venue switching happens via
- * `?venue=` full-render links (mount reads the param once — deep links work,
- * scripts re-run naturally on navigation).
+ * The page renders only. Week navigation runs in the browser over the all-weeks
+ * event map, and switching venue reloads the page through `?venue=`, so deep
+ * links work and page scripts rerun naturally.
  */
 class VenueTimetable extends Component
 {
@@ -95,21 +92,16 @@ class VenueTimetable extends Component
     }
 
     /**
-     * "Select a Session" model (SDD arrange-intent-session-choice design D2/D3,
-     * user directive 2026-10-16 apply round 4): the pool is WEEK-AGNOSTIC —
-     * every lecturer session with ≥1 conflicted occurrence anywhere in the
-     * semester that THIS venue admits (venue-entry rules; the B005 arm was
-     * REPEALED 2026-10-27). A conflicted
-     * class may be arranged at any week past the lead time — the conflict week
-     * is where the need LIVES, not where the arrangement may happen (the
-     * jump-to-week hints were removed by user request 2026-10-16: the pool is
-     * week-agnostic, week hints implied a restriction the data does not have).
-     * $week1 stays the wire contract's booked-week anchor (no longer shapes the
-     * response). Wire-callable, owner-pinned (auth()->id() query — never
-     * another lecturer's sessions); duration/day-end + span fit is client
-     * arithmetic against the shared hours constant + the week's own grid.
+     * The sessions that can be arranged at this venue. The pool covers the whole
+     * semester: any of the lecturer's sessions with at least one conflicted
+     * occurrence this venue admits. The conflict week is where the need is, not
+     * where the replacement must go, so no week limits the list.
      *
-     * @param  int  $week1  1-based booked week (the clicked cell's week + 0-based→1-based convention)
+     * The week argument stays for the caller's contract and no longer shapes the
+     * response. The owner comes from the signed-in user. Duration and span fit are
+     * checked in the browser.
+     *
+     * @param  int  $week1  1-based week of the clicked cell
      * @return array{modules: list<array<string, mixed>>, roomType: string, venue: string}
      */
     public function intentSessionOptions(int $week1): array
@@ -173,8 +165,7 @@ class VenueTimetable extends Component
                 'name' => $v->room_name ?? $v->room_code,
                 'short_name' => $this->shortVenueName($v->room_name ?? $v->room_code, (string) $v->room_code),
                 'capacity' => (int) $v->capacity,
-                // SDD venue-description-doc-b006-rule: the plain room
-                // description rides along for the page's summary line.
+                // The plain room description for the page's summary line.
                 'description' => $v->description !== null ? (string) $v->description : '',
                 // Raw DB encoding rides along (arrange-intent-session-choice
                 // D0/D1 + lt-venue-capacity-rule): the modal + fallback + the
@@ -300,8 +291,7 @@ class VenueTimetable extends Component
 
             $start = $this->slotIndex($slot->start_time);
             $end = $this->slotIndex($slot->end_time) - 1;
-            // The b005 venue-conflict severity-3 arm was REPEALED 2026-10-27
-            // (SDD b005-diploma-allowed) — severity rides pending-2 / 0 only.
+            // Slot severity is pending (2) or normal (0).
             $severity = $slot->status === 'pending' ? 2 : 0;
 
             // Coalescing pre-pass (venue-block-span-coalescing S1): the import
@@ -374,8 +364,7 @@ class VenueTimetable extends Component
                     ->values()
                     ->all(),
                 'studentCount' => (int) $session->cohorts->sum('student_count'),
-                // (the severity-3 'conflict' arm was REPEALED 2026-10-27,
-                // SDD b005-diploma-allowed — severity ∈ {2, 0} now.)
+                // Severity is 2 or 0 only.
                 'status' => $isCancelledPair
                     ? 'cancelled'
                     : match ($g['severity']) {
@@ -429,8 +418,7 @@ class VenueTimetable extends Component
             ->map(fn ($v): int => (int) $v);
         $requestIds = $junctionRequestIds->merge($anchorRequestIds)->unique()->values();
 
-        // occurrence-week-pin-truthfulness D-P5: the original* keys read
-        // classSession.venue — eager-load it.
+        // The original keys read the class venue, so load it eagerly.
         $requests = ReplacementRequest::with(['classSession.module', 'classSession.lecturer', 'classSession.venue', 'classSession.cohorts.programme', 'proposer'])
             ->whereIn('status', ['pending', 'approved'])
             ->whereIn('id', $requestIds)
@@ -441,21 +429,21 @@ class VenueTimetable extends Component
         foreach ($requests as $request) {
             $requestId = (int) $request->id;
             $session = $request->classSession;
-            // Orphan defence (design D1): cancel/submit keep slot+request in
-            // lockstep, so an active request without its class row should not
-            // exist — emit nothing, no error, no log noise.
+            // An active request without its class row should not exist, because
+            // cancel and submit keep them in step. Emit nothing instead of
+            // reporting it.
             if ($session === null) {
                 continue;
             }
-            // One event PER REQUEST (identifier = the anchor slot id — frozen
-            // round-3 💡; the identity itself is `request:<id>`).
+            // One event per request, keyed by the request itself.
             if (in_array($requestId, $emittedRequests, true)) {
                 continue;
             }
             $emittedRequests[] = $requestId;
 
-            // The TRUE span: junction min/max, the mapper's anchor fallback.
-            // A receipt that lives in ANOTHER room belongs to THAT room's page.
+            // Use the links' earliest start and latest end, or the anchor plus
+            // stored width when there are no links. A block in another room belongs
+            // to that room's page.
             $span = app(ReplacementRequestMapper::class)->span($request);
             if ($span === null || (int) $span['venue_id'] !== (int) $venue->id) {
                 continue;
@@ -468,7 +456,7 @@ class VenueTimetable extends Component
 
             $isApproved = (string) $request->status === 'approved';
             $start = $this->slotIndex((string) $span['start']);
-            $end = min($this->slotIndex((string) $span['end']) - 1, 21); // the venue page's grid constants: 8:00..18:30 = 21 slots (design D8's shared-hours discipline)
+            $end = min($this->slotIndex((string) $span['end']) - 1, 21); // the grid runs 08:00 to 18:30, which is 21 half-hour slots
             $di = (int) $span['day'];
             // The ORIGINAL occurrence's date (my-timetable's remarks family —
             // '22-Oct-2026'): semester start + (request week − 1) × 7 + the
@@ -511,10 +499,9 @@ class VenueTimetable extends Component
                     ->values()
                     ->all(),
                 'studentCount' => (int) $session->cohorts->sum('student_count'),
-                // occurrence-week-pin-truthfulness D-P5: the Original rows'
-                // payload keys (status-independent — one shape for both
-                // statuses; venue-less sessions send empty strings, never a
-                // read-on-null).
+                // The original rows send one shape for both statuses, and a
+                // session without a venue sends empty strings rather than a null
+                // read.
                 'originalVenue' => $session->venue !== null ? (string) $session->venue->room_code : '',
                 'originalVenueName' => $session->venue !== null ? (string) ($session->venue->room_name ?? '') : '',
                 'originalStartTime' => substr((string) $session->start_time, 0, 5),
@@ -632,13 +619,9 @@ class VenueTimetable extends Component
                 $label = $daySet[$dayIdx];
                 $event = [
                     'id' => null,  // NO row — the Class Ref row drops from the popup (honest)
-                    /* SDD cohort-venue-replace-now: the Replace Now handoff
-                       targets ?session= — the derived family's rows (this
-                       holiday-conflict pass) MUST carry the class_session id
-                       too (the base-event rows did since class-modal-afford-
-                       ances; this branch missed it → the button rendered but
-                       goToReplacementFor's !sessionId guard swallowed the
-                       click). Additive row, same contract as :249. */
+                    /* The Replace Now button needs the class session id on these
+                       holiday-derived rows too, the same as the base rows, or the
+                       click has nothing to open. */
                     'sessionId' => $session->id,
                     /* cancelled-slot-reuse A11: the derived holiday family
                        carries the same stable occurrence identity. */
@@ -847,7 +830,7 @@ class VenueTimetable extends Component
             'name' => $venue->room_name ?? $venue->room_code,
             'short_name' => $this->shortVenueName($venue->room_name ?? $venue->room_code, (string) $venue->room_code),
             'capacity' => (int) $venue->capacity,
-            // SDD venue-description-doc-b006-rule: the viewed room's plain description.
+            // The plain description of the room being viewed.
             'description' => $venue->description !== null ? (string) $venue->description : '',
             'rawRoomType' => (string) $venue->room_type, // D2: the modal's server-side eligibility key
         ], $eventsByWeek, $totalsByWeek, $roomCellStatesByWeek);

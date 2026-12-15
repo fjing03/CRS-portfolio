@@ -1,6 +1,5 @@
-{{-- The frozen UI design from ui-design-templates/, byte-for-byte, with
-     only the data source bridged to the backend (see the BRIDGE marks
-     below) + the Livewire actions (SDD span-aware-approval-flow). --}}
+{{-- The designed page, with its data bridged to the backend at the marked
+     points and its buttons wired to the approval actions. --}}
 
 @section('title', 'Request Approval')
 
@@ -265,10 +264,9 @@
 
 @endsection
 
-{{-- Real-data bridge (SDD span-aware-approval-flow): the frozen template runs
-     UNCHANGED below except the documented BRIDGE marks; PAGE_DATA.requests
-     carries the mock's exact row shape derived from the real DB (PL scope).
-     NO content section — the root rides top-level (my-request-history). --}}
+{{-- The template below stays as it is, apart from the marked bridge points.
+     PAGE_DATA carries its row shape from the database, limited to what the
+     Programme Leader may see. --}}
 <div class="lw-page ui-cards-page">
     @include('partials.page-data-script', ['payload' => $payload])
 
@@ -734,7 +732,7 @@
                 let va, vb;
                 va = a[field] || '';
                 vb = b[field] || '';
-                /* R-4b (round-3): lecturer stores an id — sort by resolved name */
+                /* The lecturer stores an ID, so sort by the resolved name. */
                 if (field === 'lecturer') {
                     va = (typeof lookupLecturer === 'function' && lookupLecturer(a.lecturer)) ? lookupLecturer(a.lecturer).name : a.lecturer;
                     vb = (typeof lookupLecturer === 'function' && lookupLecturer(b.lecturer)) ? lookupLecturer(b.lecturer).name : b.lecturer;
@@ -936,10 +934,9 @@
             updatePagination();
         }
 
-        /* ── Update result count — the page-local shadow DELETED (SDD
-           ra-result-count-showing-of): renderTable() now calls the SHARED
-           ui-common.js updateResultCount with the same cfg my-request-history
-           uses — the identical 'Showing X of Y results' format. ── */
+        /* The page keeps no copy of the result count: the table calls the shared
+           helper, which prints the same "Showing X of Y results" line as the other
+           page. */
 
         // ── Active filter chips ──
         function renderFilterChips() {
@@ -1404,9 +1401,9 @@
             const label = ids.length === 1 ? 'Request #' + ids[0] : ids.length + ' requests';
             const notesLine = notes ? '\nNotes: ' + notes : '';
             closeApproveNotesModal();
-            /* D12 (SDD): NO undo — decisions are final server-side; bulk =
-               sequential FCFS via the real ApproveRequest action; stale rows
-               fail politely and their toast carries the conflict text. */
+            /* There is no undo: the server decides for good. A bulk decision runs
+               row by row in order, and a stale row fails politely with the conflict
+               text in its toast. */
             pageLivewire().call('approve', JSON.stringify(ids), notes).then(function(res) {
                 applyDecisionResponse(res, label + ' approved.' + notesLine);
             });
@@ -1453,7 +1450,7 @@
             const ids = isBulk ? [...bulk.ids] : [currentRejectId];
             const label = isBulk ? ids.length + ' request(s)' : 'Request #' + currentRejectId;
             closeRejectModal();
-            /* D12 (SDD): NO undo; ONE shared reason covers the whole batch. */
+            /* No undo, and one reason covers the whole batch. */
             pageLivewire().call('reject', JSON.stringify(ids), reason).then(function(res) {
                 applyDecisionResponse(res, label + ' rejected.');
             });
@@ -1549,13 +1546,10 @@
             updateWeekArrowState('weekFilterOriginal');
         }
 
-        /* SDD filter-clear-all-off (the user's 2026-10-30 ruling): the chips
-           bar "Clear all" = EVERY filter OFF — unlike resetFilters, the
-           status goes to 'all' (not the default 'Pending') and the
-           hideCompleted exclusion turns OFF (BOTH statements — the variable
-           the chip branch reads + the checkbox the ✕ sets) — so the bar
-           renders EMPTY (no chips, no prefix label). Chips
-           disappear because the filters ARE off, never a visual hide. */
+        /* Clearing the chips turns every filter off: the status becomes all rather
+           than its default, and the completed exclusion is cleared in both the
+           variable the chips read and the checkbox. The bar then renders empty
+           because no filter is set, not because chips are hidden. */
         function clearAllFilters() {
             document.getElementById('searchInput').value = '';
             document.getElementById('statusFilter').value = 'all';
@@ -1596,11 +1590,9 @@
 
         // ── DOMContentLoaded ──
         document.addEventListener('DOMContentLoaded', function() {
-            /* ── REAL-DATA BRIDGE (SDD span-aware-approval-flow T9): the
-               component's payload replaces the mock data source; the frozen
-               template stays byte-for-byte. (The my-request-history pattern —
-               inside DOMContentLoaded because this file parses before the
-               layout's mock-data.js / ui-common.js.) ── */
+        /* The component's payload replaces the mock data source, and the template
+           stays as designed. Inside DOMContentLoaded, because this file parses
+           before the layout's scripts. */
             MockData.semester = window.PAGE_DATA?.semester ?? MockData.semester;
             MockData.holidays = window.PAGE_DATA?.holidays ?? MockData.holidays;
             MockData.currentUser = window.PAGE_DATA?.currentUser ?? MockData.currentUser;

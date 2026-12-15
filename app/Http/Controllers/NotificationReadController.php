@@ -8,10 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The durable mark-read endpoints (SDD notifications-real-bridge D3): the
- * capture-phase click fires a keepalive fetch BEFORE the native navigation —
- * the D4 law with the DB read_at state (the localStorage store's successor).
- * Idempotent, auth-scoped, never touches another user's rows.
+ * Mark notifications read. The click handler sends a keepalive request before the
+ * browser follows the link, and the server stores the read time. Scoped to the
+ * signed-in user and safe to repeat.
  */
 final class NotificationReadController extends Controller
 {

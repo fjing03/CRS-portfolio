@@ -7,32 +7,21 @@ use App\Services\OriginalOccurrencePlan;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Consume a LOCKED, freshly revalidated original-occurrence plan (SDD
- * cancelled-slot-reuse, design D3/D4) and release its `original` cells.
+ * Release the original cells of a locked plan that was rebuilt inside the caller's
+ * transaction.
  *
- * Contract with the caller:
- *   · the caller owns the transaction and the lock order (D4: source class
- *     sessions ascending, source replacement requests ascending, then the
- *     union of original + landing time_slots ascending id) — this action
- *     REFUSES to run outside an active database transaction, because a
- *     stale-member throw can only erase the batch through a rollback;
- *   · the plan MUST be the one re-planned inside that transaction after the
- *     locks — this action trusts its entries and defends each flip with the
- *     expected BEFORE identity/status/owner/version conditions, so a stale
- *     member throws and the caller's rollback erases the whole batch (never a
- *     partial release);
- *   · every flip is additionally bound to the plan's COMPLETE original
- *     identity coordinates (semester/week/day/venue/start/end) captured at
- *     plan time — a row whose geometry moved without a version bump cannot
- *     be silently freed;
- *   · audit composition is the caller's concern (its own legal `action`);
- *     this action only returns the structured receipt the audit embeds.
+ * The caller owns the transaction and the lock order: class sessions, then
+ * requests, then slots, each ascending. This action refuses to run outside a
+ * transaction, because a late failure can only undo the batch through a rollback.
  *
- * Every changed cell becomes `available`, loses its original
- * `class_session_id` (only on CHANGED cells — stale ids on available and
- * protected rows are left byte-identical) and gains exactly one version.
- * `available` and `request_held` cells ride the receipt as no-ops with their
- * reason; duplicates are reported, never repaired.
+ * It trusts the plan's entries but guards each update with the expected owner,
+ * status, and version, and with the cell's full coordinates. A row whose geometry
+ * moved therefore cannot be freed silently. Audit wording stays with the caller;
+ * this action returns the receipt the caller embeds.
+ *
+ * A changed cell becomes available, loses its original class ID, and gains one
+ * version. Cells that are already available or held by a request are reported as
+ * unchanged, and duplicates are reported, never repaired.
  */
 final class ReleaseOriginalOccurrenceSlots
 {

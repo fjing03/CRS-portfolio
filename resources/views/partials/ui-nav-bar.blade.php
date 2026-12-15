@@ -60,10 +60,8 @@
             </svg>
         </button>
 
-        {{-- SDD notifications-real-bridge: the bell + the unread-TOTAL badge
-             are the bell VARIANT of the island (wire:poll.10s.visible — the
-             badge updates itself, no page refresh; the poll pauses only when
-             this island is off the viewport, which keeps the bell alive). --}}
+        {{-- The bell and its unread count come from the bell variant of the island,
+             which polls while visible, so the count updates without a page reload. --}}
         @livewire(NavNotifications::class, ['island' => 'bell'], key('notif-bell'))
 
         <div class="user-panel" id="userPanel">

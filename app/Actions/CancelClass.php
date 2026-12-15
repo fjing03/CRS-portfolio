@@ -53,11 +53,9 @@ final class CancelClass
             return null;
         }
 
-        /* 2026-11-11 (SDD cancel-whole-day, T2): the ONE cancel path for both
-           doorways. The single-class flow is this action with a one-item set, so
-           it now also closes a request the occurrence holds — the same rule the
-           day cancel follows, and the rule the parked bulk lane asked for
-           ("cancelling a class cancels its request too"). */
+        /* Both entry points cancel through this action. Cancelling one class is the
+           same action with a single item, so it also closes any request the
+           occurrence holds. */
         $result = (new CancelClassBatch)(
             $user,
             [['session' => $session, 'week' => $weekNumber]],

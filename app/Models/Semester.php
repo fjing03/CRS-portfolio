@@ -37,12 +37,9 @@ class Semester extends Model
     }
 
     /**
-     * The semester in progress (start_date <= today, latest first), falling
-     * back to id 1 per design D9, then to the latest row overall.
-     *
-     * SDD local-calendar-rules (2026-11-08): "today" is the CAMPUS date — on the
-     * first day of a semester, before 08:00 MYT, the UTC clock still said
-     * yesterday and the previous semester stayed "current".
+     * The semester in progress: started, latest first, falling back to ID 1 and
+     * then to the latest row. Today means today on campus, so a semester's first
+     * morning does not resolve to the previous semester.
      */
     public static function active(): ?self
     {

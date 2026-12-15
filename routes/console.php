@@ -8,9 +8,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-/* SDD notifications-real-bridge (D5): the pending-request reminder —
-   one `awaiting` row per PL per stale pending request; deduped until
-   read. Runs daily; the demo runs it on demand. */
+/* The pending-request reminder: one awaiting row per leader per stale pending
+   request, not repeated until read. Runs daily; the demo runs it on demand. */
 Schedule::command('notifications:remind-pending')
     ->daily()->at('08:00');
 

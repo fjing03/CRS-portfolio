@@ -6,14 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * SDD venue-description-doc-b006-rule: every room gains a plain DESCRIPTION
- * (the sv's directive, 2026-10-23) — a nullable text column + first-draft
- * seed texts (the user corrects the wording after). Reversible: the DOWN
- * drops the column (and the texts with it).
- *
- * Safety: the viva demo DB was snapshotted BEFORE this run
- * (backups/venues-description-baseline-2026-10-23.dump). The plain migrate
- * never re-seeds.
+ * Adds a plain description to every room.
  */
 return new class extends Migration
 {

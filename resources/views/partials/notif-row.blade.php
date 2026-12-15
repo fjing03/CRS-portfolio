@@ -1,29 +1,26 @@
-{{-- partials/notif-row.blade.php — SDD notifications-real-bridge T2/D6: THE
-     notification row renders server-side (the frozen classes, byte-preserved).
-     ONE block serves BOTH branches (the lifecycle D4 law):
-       inactive_row or the composed inactive_reason → <span class="notif-row notif-row--inactive">,
-                       no href, no data-id (never click-markable) + the reason tip.
-       active        → <a class="notif-row [--read]">, data-id + href + the data-tip
-                       (the marked target of the durable POST capture listener).
-     SDD notif-new-request-ux (T3): `submitted` rows render `_display`
-     (the composer's title/subtitle/desc strings, the stored fallbacks);
-     the `$rowTip` branches: inactive → the D1/D15 reason copy by
-     $inactive_reason; active + `_display['tip']` → the multiline tip with the
-     Requested-at line inserted from the island's T4 closures; else the
-     legacy `title — body`. aria mirrors (the surviving parts joined out;
-     ` (inactive)` suffix). Expects: $n, $glyph, the time closures + the
-     Batch-2 $relLong/$tipAbs from the island scope (@include's flow).
+{{-- partials/notif-row.blade.php: one notification row, rendered on the server.
 
-     notif-manage-hide (2026-11-02) — an OPTIONAL `$variant` parameter:
-       null/absent → TODAY'S OUTPUT BYTE-FOR-BYTE (the frozen partial contract;
-                     every pre-existing caller is untouched)
-       'pick'      → the manage-mode row: a <label> carrying .bulk-checkbox,
-                     the SAME icon/body/time (no anchor — a checkbox inside an
-                     <a> is invalid HTML, and the row IS the tick target)
-       'hidden'    → the shelf row: non-anchor, dimmed, the time stacked over a
-                     small `Unhide` action (.nr-right)
-     The activation law, tips and composed strings are shared by all three —
-     one copy of the meaning, three carriers. --}}
+     One block serves both branches:
+       inactive: a span with no href and no data-id, so it cannot be marked read, plus
+                 the reason in its tooltip;
+       active:   a link with a data-id, an href, and its tooltip, which is the target
+                 of the read click.
+
+     A submitted row shows the strings the composer built, falling back to its stored
+     title and body. The tooltip reads from the inactive reason, from the composed
+     multiline tip, or from the legacy title and body. The accessibility text mirrors
+     the visible parts and marks inactive rows.
+
+     Expects $n, $glyph, the time closures, and the island's relative and absolute time
+     helpers.
+
+     An optional `$variant`:
+       absent  the default row, unchanged for every existing caller;
+       'pick'  a label with a bulk checkbox, since a checkbox inside a link is invalid
+               HTML and the row is the tick target;
+       'hidden' a dimmed shelf row with an Unhide action.
+
+     All three share the same strings and tooltips. --}}
 @php
     $reason = $n->getAttribute('inactive_reason');
     $m = $minutesAgo($n->created_at);

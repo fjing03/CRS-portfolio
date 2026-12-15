@@ -3,16 +3,12 @@
 namespace App\Services;
 
 /**
- * The PURE apply-target gate of the cleanup facility (SDD cancelled-slot-reuse,
- * design D9, spec S27) — no database access, unit-testable against any
- * forbidden target.
+ * Decide whether a cleanup may write to the given database. No database access, so
+ * it can be unit tested against any target.
  *
- * Live apply is allowlisted to `crs_portfolio_fresh` ONLY. Testing
- * rehearsals are accepted on `crs_portfolio_testing` with an explicit
- * confirmation. Every other database — viva, demo twins, maintenance or
- * unknown targets — fails closed. The confirmed target must equal the actual
- * `current_database()` identity exactly: a near-miss name, a swapped
- * confirmation or a printed-vs-actual difference all refuse.
+ * Only the live database is allowed. A rehearsal is accepted on the testing
+ * database with an explicit confirmation. Every other database fails closed. The
+ * confirmed name must equal the connected database exactly.
  */
 final class CancelledSlotCleanupTargetPolicy
 {

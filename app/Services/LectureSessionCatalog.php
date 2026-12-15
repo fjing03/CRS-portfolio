@@ -12,22 +12,16 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Shared lecturer-session catalog + the venue-type eligibility rule map.
+ * Shared lecturer session catalog and the venue type rules.
  *
- * SDD arrange-intent-session-choice (design D0/D1): the eligibility rule
- * lives EXACTLY once, PHP-side, and is shipped to the pages as DATA. The
- * venue page's "Select a Session" modal (intentSessionOptions) and the
- * arrangement page's fallback prefill both consume this catalog — no JS
- * hosts a venue-eligibility rule.
+ * The rule lives here once, as data, and both the venue page's session picker
+ * and the arrangement page's fallback read it. No JavaScript holds a separate
+ * copy.
  *
- * Encodings (contract, mirrored in the design):
- * - ruleMap keys/values are the raw DB values: `class_sessions.session_type`
- *   (L/T/P) against `venues.room_type` (tutorial/lecture_hall/lab/cisco_lab —
- *   the CHECK constraint's own vocabulary).
- *   (The B005 no-Diploma pattern + venue code were REPEALED 2026-10-27 —
- *   SDD b005-diploma-allowed: the keys are GONE, the law is data-free.)
- * - day_of_week is the DB import encoding 0–5 = Mon–Sat (Sundays carry no
- *   teaching data; index 6 exists in the abbr table only for the label path).
+ * Rule keys and values are the raw database values: `class_sessions.session_type`
+ * (L, T, P) against `venues.room_type` (tutorial, lecture_hall, lab, cisco_lab).
+ * `day_of_week` is 0 to 5 for Monday to Saturday; Sundays carry no teaching
+ * data.
  */
 final class LectureSessionCatalog
 {
@@ -35,24 +29,13 @@ final class LectureSessionCatalog
     public const DAY_ABBRS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     /**
-     * The type-aware lab roster (user ruling 2026-11-07, SDD
-     * `lab-access-type-aware`): `module_code => session types whose OWN seeded
-     * session already sits in a `lab` / `cisco_lab`. This is the whole roster —
-     * there is no second module list; `b006_allowed_module_codes` is derived
-     * from these keys, and BOTH additive arms (any lab, and B006 by room code)
-     * require the session type to be present here.
+     * Modules whose lab sessions are allowed, by session type. A module's L or T
+     * may use a lab only when a seeded session of that same type already sits in
+     * one, so a lecture in a hall does not gain lab access.
      *
-     * Derived from the seed in BOTH directions by
-     * `TimetableSeedInvariantsTest::test_t8_…`: every pair below has a seeded
-     * lab L/T of that exact type, and every seeded lab L/T is listed. A future
-     * import that moves a type into a lab, or out of one, fails that test until
-     * this map is edited on purpose.
-     *
-     * L in a lab (7): AMIT2033, BMIT2154, BMIT3084, AMIT2034 (B006/B010),
-     * BMIS2003 (B006), BMIT1723 (B011), BMIT2013 (B009).
-     * T in a lab (10): AMIT2033, BMIT2154, BMIT3084, AMIT2034 (B006/B010),
-     * AMCS1043 (B011), AMIS1003 (B010), AMSE1003 (B009), BMCS3033 (B011),
-     * BMIT1173 (B009), AMCS1013 (B006 — its L is in B111, hence `T` only).
+     * `TimetableSeedInvariantsTest` checks this roster against the seed in both
+     * directions. Moving a type into or out of a lab fails that test until this
+     * map is updated deliberately.
      *
      * @var array<string, list<string>>
      */
@@ -73,62 +56,30 @@ final class LectureSessionCatalog
     ];
 
     /**
-     * The single-source eligibility rule (raw DB encodings; JSON-able — the
-     * pages bake it into page-data and the client only READS it).
+     * The venue rules as data, so pages can ship them to the browser for reading
+     * only.
      *
-     * SDD venue-restrictions-enforcement (2026-10-24): the campus rule book is
-     * ENFORCED here as data — the module-conditioned ALLOW/DISALLOW matrix
-     * (networking subjects gain additive lab access for L/T; B006 admits
-     * those modules' L/T; its population is FOCS-only per R6, DFT/DSF/RSD
-     * allowed, RAF/RBU never) composites OVER these base rows for EVERY
-     * session type (design D2's one boolean formula — never an early-return
-     * chain). R4/IoT was DROPPED by the user (no IoT keys exist on purpose).
-     * 2026-11-03 (user ruling): BMIT2013 joins the additive lab roster — its
-     * lecture already runs in B009 in the seeded real timetable (a pinned seed
-     * invariant), so the booking rule now matches the timetable instead of
-     * contradicting it.
-     * Capacity is NOT part of this gate — the engine's separate check.
+     * Base rows admit each room type to its matching session types. Networking
+     * modules add lab access for their allowed types, and room B006 widens to
+     * those modules' lectures and tutorials. B006 also admits only FOCS
+     * programmes and refuses RAF and RBU. Every widening composes over the base
+     * rows for every session type rather than returning early.
+     *
+     * Capacity is checked separately by the engine, not here.
      *
      * @return array{P: list<string>, T: list<string>, L: list<string>, lab_access: array<string, list<string>>, b006_allowed_module_codes: list<string>, b006_focs_programmes: list<string>, b006_banned_programmes: list<string>, b006_venue_code: string}
      */
     public static function ruleMap(): array
     {
-        // SDD lt-venue-capacity-rule (2026-10-19) + lh-l-only-revert
-        // (2026-10-20): the 2026-10-19 dual admission NARROWED — Lecture
-        // Halls admit L ONLY; tutorials keep L/T ("the Lecture Hall only
-        // allow for L only", the user's ruling). Capacity-gated at every
-        // consumer (engine-side; NEVER this gate).
+        // Lecture halls admit lectures only; tutorials keep both types.
+        // Capacity is checked by the engine.
         return [
             'P' => ['lab', 'cisco_lab'],
             'T' => ['tutorial'],   // lh-l-only-revert (2026-10-20): the lecture hall narrows back to L-only
             'L' => ['tutorial', 'lecture_hall'],
-            /* venue-restrictions-enforcement (the user's 2026-10-24
-               ALLOW/DISALLOW law): networking subjects' L/T may use any lab
-               (additive — their R1 rooms stay); B006's L/T roster is DERIVED
-               from the same map (one authority, no second copy); the
-               population gate keys (R6). NOTE this
-               module-conditioned data is the ONLY rule authority now — the
-               allowed_session_types columns are untouched reference
-               inventory (Q6: no migration).
-               2026-11-03 (user ruling, docs/venue-restrictions.md R3): the
-               roster now ALSO carries every non-networking subject whose
-               seeded L/T already sits in a lab — BMIT2013 plus the other
-               eight "kept as printed" modules (DATASET-NOTES §3). The user's
-               words: "allow this class : BMIT2013 (L) to execute in lab" and
-               then "are there any other subjects' L/T execute in lab but
-               disallowed ?? add them to the array." The booking rule may not
-               contradict the timetable it ships with; the seed invariant test
-               now pins that alignment (TimetableSeedInvariantsTest).
-
-               2026-11-07 (user ruling, SDD lab-access-type-aware) — SUPERSEDES
-               the per-subject reading above: the roster is per **module AND
-               session type**. A listed module's L/T may use a lab only when
-               that type's OWN seeded session already sits in a lab. The
-               2026-11-03 widening was right about which modules and wrong
-               about which types: six modules whose L lives in a hall/tutorial
-               room could book all five labs, and AMCS1013's L could book the
-               very B006 that its T legitimately uses. The two flat arrays are
-               therefore ONE type-aware map (`LAB_ACCESS`). */
+            /* Lab access is keyed by module and session type, so the roster
+               cannot contradict the seeded timetable. The B006 roster below is
+               derived from the same map rather than kept in a second list. */
             'lab_access' => self::LAB_ACCESS,
             // DERIVED from `lab_access` (~never hand-maintained): the B006 roster
             // IS the map's module set, so the two can never diverge. The shipped
@@ -137,9 +88,8 @@ final class LectureSessionCatalog
             'b006_focs_programmes' => ['DFT', 'DSF', 'RSD'],
             'b006_banned_programmes' => ['RAF', 'RBU'],
             'b006_venue_code' => 'B006',
-            // B005's R2 no-Diploma keys were REPEALED 2026-10-27
-            // (SDD b005-diploma-allowed) — the keys are GONE by design; a
-            // comeback would be a NEW user ruling, not a stub.
+            // No programme-type keys remain: every programme may book any venue
+            // its session type allows.
         ];
     }
 
@@ -166,16 +116,12 @@ final class LectureSessionCatalog
     }
 
     /**
-     * The catalog builder. `sessions` must be ordered by (day_of_week,
-     * start_time, id) — the module entries then follow first-occurrence
-     * timetable order (what the UI "dropdown display order" means).
+     * Build the catalog. Pass sessions ordered by day, start time, and ID so the
+     * entries follow timetable order.
      *
-     * Shape contract (design D1): each module carries `sessions` as an
-     * ID-KEYED map (`sessions[(string) id]` — the load-bearing lookups at
-     * courseCtx()/wanted-bind stay intact) plus a parallel `order` array of
-     * session ids carrying the canonical order. `ReplacementArrangement::coursesPayload()`
-     * delegates here; its public shape stays identical (the `order` array is
-     * additive and simply ignored by consumers that predate this change).
+     * Each module carries its sessions keyed by ID, plus an `order` list of
+     * session IDs. The arrangement page delegates here and keeps the same public
+     * shape.
      *
      * @param  Collection<int, ClassSession>  $sessions
      * @return array<int, array<string, mixed>>
@@ -184,13 +130,9 @@ final class LectureSessionCatalog
     {
         $weekContext = $week1 !== null ? $this->weekContext($week1) : null;
 
-        /* USER AMENDMENT (2026-10-15, apply round 3): conflicted-only policy —
-           the modal/fallback offer only occurrences that NEED the replacement
-           (ReplacementHome parity): class_exception cancelled, public-holiday
-           hit (the B005 venue-restriction arm was REPEALED 2026-10-27,
-           SDD b005-diploma-allowed) — for the BOOKED week.
-           Active pending/approved requests exclude the occurrence (D1: already
-           being handled). Without week context (facts-only mode) no filtering. */
+        /* Offer only occurrences that need a replacement: a cancelled class or a
+           holiday, for the booked week. Active requests already handle the
+           occurrence and exclude it. Without week context, no filtering. */
         $conflicts = $weekContext !== null
             ? $this->conflictFacts($sessions, $weekContext['week1'])
             : null;
@@ -254,19 +196,13 @@ final class LectureSessionCatalog
     }
 
     /**
-     * Is this session admissible for a venue of $rawRoomType? THE one matrix
-     * read (SDD venue-restrictions-enforcement design D2): ONE boolean
-     * formula over the rule data — (base row OR labsAdditive OR b006Widen)
-     * AND NOT b006PopulationDeny (the b005DiplomaDeny arm was REPEALED
-     * 2026-10-27) — NOT an
-     * early-return step chain (the deny gates must compose over the widened
-     * sets for EVERY session type). Fail-closed: an unloaded module
-     * relation is in NO list (base rows + gates only — never widen, never
-     * throw); an unloaded cohort relation DENIES a B006 population check
-     * (it cannot prove FOCS). Capacity is NOT part of this gate (the
-     * engine's separate check). Duration/day-end fitness is arithmetic the
-     * CLIENT does against the shared hours constant — intentionally not
-     * here.
+     * Can this session use a venue of the given room type? The answer composes
+     * the base rows, lab widening, and the B006 rules into one condition for
+     * every session type.
+     *
+     * Fail closed: without a loaded module, no widening applies, and without
+     * loaded cohorts, the B006 programme check denies. Capacity and duration are
+     * checked elsewhere.
      */
     public static function sessionAllowedForVenue(string $sessionType, string $rawRoomType, ClassSession $session, string $venueCode): bool
     {
@@ -277,19 +213,16 @@ final class LectureSessionCatalog
             return false;   // unknown session type — fail closed
         }
 
-        // fail-closed module identity (the round-1 🔴: the gate reads the
-        // relation INSIDE; no eager-loaded module = in NO widen list).
+        // Fail closed: without a loaded module, no widening applies.
         $moduleCode = $session->relationLoaded('module') && $session->module !== null
             ? (string) $session->module->module_code
             : null;
 
-        // the ALLOW half — one OR set (design D2):
+        // The widening applies on top of the base rows.
         $inWidenRows = (bool) $moduleCode;
         $baseRow = in_array($rawRoomType, $allowedRooms, true);
-        // 2026-11-07 (SDD lab-access-type-aware): the additive arms test the
-        // SESSION TYPE against the module's own entry — an L of a module whose
-        // only seeded lab session is a T gains nothing. An unknown module, or an
-        // unloaded relation, yields [] → no widening (the old fail-closed guard).
+        // Lab access is keyed by module and type, so a module whose only seeded
+        // lab session is a tutorial gains nothing for its lecture.
         $moduleLabTypes = $inWidenRows ? ($rule['lab_access'][$moduleCode] ?? []) : [];
         $moduleException = in_array($sessionType, $moduleLabTypes, true)
             && self::roomSupportsModuleExceptions($rawRoomType, $venueCode, $rule['b006_venue_code']);
@@ -317,11 +250,7 @@ final class LectureSessionCatalog
             }
         }
 
-        // R2 no-Diploma (B005) was REPEALED 2026-10-27 (SDD
-        // b005-diploma-allowed): the deny block is GONE by design — a
-        // comeback would be a NEW user ruling, not a stub. The remaining
-        // gates: the type rows, the B006 composite, and the engine's
-        // capacity check.
+        // Base rows and widening decide membership; capacity is the engine's job.
 
         return true;
     }
@@ -385,9 +314,8 @@ final class LectureSessionCatalog
      */
     private function conflictFacts(Collection $sessions, int $week1): array
     {
-        // SDD occurrence-week-pin-truthfulness D-P0: ONE implementation —
-        // the batched context + the pure occurrence verdict (byte-parity
-        // shapes and reason strings; the hand-rolled branch chain retired).
+        // One shared implementation: batched facts plus the per-occurrence
+        // verdict, so the label and the reason cannot drift.
         $factContext = $this->factContext($sessions);
 
         $out = [];
@@ -416,9 +344,7 @@ final class LectureSessionCatalog
             return [];
         }
 
-        // SDD occurrence-week-pin-truthfulness D-P0: ONE impl over the
-        // batched primitive (3 batched queries per call in total, verdict
-        // = the pure occurrenceFact; the per-week branch chain retired).
+        // Batched facts, then the same verdict as conflictedWeeks().
         $semester = Semester::active();
         $factContext = $this->factContext($sessions);
 
@@ -436,14 +362,9 @@ final class LectureSessionCatalog
     }
 
     /**
-     * Semester-wide conflicted candidates
-
-    /**
-     * Semester-wide conflicted candidates (user directive 2026-10-16, apply
-     * round 4): the venue modal's pool is WEEK-AGNOSTIC — a W14-conflicted
-     * class may be arranged at any week past the lead time (e.g. W6), so the
-     * pool comes from the whole semester, never just the viewed week.
-     * Flattens the conflict map: session id => human reason + sorted weeks.
+     * Every conflicted occurrence in the semester, grouped by session. The venue
+     * picker offers the whole semester rather than one week, because a class
+     * cancelled in week 14 can be rearranged in an earlier week.
      *
      * @param  Collection<int, ClassSession>  $sessions
      * @return array<int, array{reason: string, weeks: list<int>, occurrences: list<array{week: int, dayAbbr: string, date: string, label: string, reason: string}>}>
@@ -496,7 +417,7 @@ final class LectureSessionCatalog
         return $out;
     }
 
-    // ═══ occurrence-week-pin-truthfulness D-P0: the ONE fact-lookup primitive ═══
+    // The one fact-lookup primitive the list and the picker share.
 
     /**
      * The week bound — week_count ?? 14, the catalog's single read (the
@@ -590,16 +511,13 @@ final class LectureSessionCatalog
             return ['kind' => 'holiday', 'reason' => 'Public Holiday ('.$ctx['holidays'][$weekNumber][(int) $session->day_of_week].')'];
         }
 
-        // ④ (was) the venue restriction — REPEALED 2026-10-27 (SDD
-        // b005-diploma-allowed): no conflict kind remains after the
-        // exception (②) and holiday (③) arms.
+        // Only exceptions and holidays conflict; no venue rule does.
 
         return null;
     }
 
     /**
-     * Render-ready index; consumers attach in a later change — do NOT
-     * purge as dead code (frozen D-P0 API member).
+     * Facts by session and week. Keep this accessor: later pages attach to it.
      *
      * @param  Collection<int, ClassSession>  $sessions
      * @return array<string, array{kind: string, reason: string}> "session:week" => fact

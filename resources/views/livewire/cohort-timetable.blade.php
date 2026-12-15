@@ -1,18 +1,14 @@
-{{-- Livewire full-page view (SDD wire-backend-into-refactored-ui). All roles;
-     students receive only their own cohort's events server-side (FR 1.2).
-     Faculty/cohort selects are JS-owned and switch client-side over the
-     preloaded eventsByCohort payload — no server roundtrip needed.
+{{-- Cohort timetable for every role. A student receives only their own
+     cohort's events from the server, while the faculty and cohort selects
+     switch in the browser over the preloaded payload without a round trip.
 
-     cohort-venue-responsive-port (phase 1, 2026-11-17): the page root carries the
-     shared `.tt-responsive` scope with pageKey "cohort", so TimetableResponsive
-     (public/js/ui-common.js) owns the narrower bands — agenda below 744, two-day
-     window 744–1023, three-day 1024–1279, four-day ≥1280 on a coarse pointer, and
-     the existing full-week desktop only on a mouse — while the Week summary sheet
-     holds the legend + the five cards below 1280 (partials/ui-tt-chrome). The
-     toolbar (selects + week row + Today + Print + day strip) is ONE card in normal
-     page flow. ≥1280 mouse-only stays the byte-identical desktop. The
-     Select-a-Session popup is NOT part of this lane; the arrangement grid is
-     explicitly excluded. --}}
+     The page root carries the shared `.tt-responsive` scope with pageKey
+     "cohort", so the responsive helper in `ui-common.js` owns the narrower
+     widths: an agenda below 744, two days from 744 to 1023, three days from
+     1024 to 1279, and four days from 1280 on a touch device, with the full week
+     on a mouse. Below 1280 the week summary sheet holds the legend and the five
+     cards. The toolbar is one card in normal flow, and the full week on a mouse
+     stays exactly as the desktop layout. --}}
 
 @section('title', 'Student Timetable — Class Replacement System')
 
@@ -260,11 +256,9 @@
     <!-- ─── Grid Wrapper ─── -->
     @include('partials.ui-grid-table')
 
-    <!-- ─── Print surfaces (SDD timetable-print-v2, 2026-11-16) ───
-         The context here is a COHORT CODE, not a person, so no ID prints. The centre
-         and the `Faculty:` subtitle are filled by page JS (PrintSheet, design §6.2):
-         the faculty/cohort selects change without a navigation, so a server-rendered
-         value would go stale the moment the reader switches cohort. -->
+    <!-- Print surfaces. The context is a cohort code, not a person, so no ID
+         prints. The centre and the `Faculty:` line are filled by page scripts,
+         because changing either select does not reload the page. -->
     @include('partials.ui-print-header', [
         'printTitle' => 'Student Timetable',
         'printSub' => '',
@@ -350,13 +344,9 @@
     <!-- ─── Empty State ─── -->
     @include('partials.ui-empty-state', ['title' => 'Select a faculty first', 'text' => 'Choose a faculty, then pick a cohort to view its weekly timetable.'])
 
-    <!-- ─── Event Modal (SDD cohort-venue-replace-now: the user's law
-         2026-10-24 "Cohort page & Venue page shud've Replace Now button too.
-         for OWN Original Conflicted Class" — the footer gains the venue's
-         Replace Now button module (gated at openModal: OWN + conflict) and
-         KEEPS the runtime-appended Cancel Class? button. SUPERSEDES the
-         class-modal-affordances frozen D1/D3 "no Replace Now on cohort"
-         decision.) ─── -->
+    <!-- Event pop-up: the footer gains the Replace Now button for your own
+          conflicted class, and keeps the Cancel Class button the page appends at
+          runtime. -->
     @section('modal-footer')
         <div class="modal-footer-left">
             <button class="btn-close-modal" onclick="closeModal()">Close</button>
@@ -378,12 +368,10 @@
             MockData.mockNow = null; /* REAL clock — the demo anchor is mock-era only (2026-10-15 vine-line); the portfolio's today must be correct */
             MockData.holidays = @json($holidaysJs);
             MockData.currentUser = @json(['name' => auth()->user()?->name ?? '', 'staffId' => (string) (auth()->user()?->lecturer?->staff_id ?? '')]);
-            /* the my-timetable/venue window channel (SDD cohort-venue-replace-now
-               T1, review R1 blocker): BEFORE this init the cohort page never
-               set window.currentModalEvent — the button's click
-               (goToReplacementFor(currentModalEvent?.id, …)) threw
-               ReferenceError: the optional chain guards the PROPERTY, not the
-               unbound identifier. my-timetable :138 / venue :218 = precedents. */
+            /* Set the window channel before anything reads it. The pop-up's button
+               click reads `window.currentModalEvent`, and before this it threw
+               because the identifier was never bound. The venue and my timetable
+               pages do the same. */
             window.currentModalEvent = null;
 
             window.weekData = generateWeekData();
@@ -728,28 +716,28 @@
             function prevWeek() {
                 weekNav.prevWeek();
                 currentWeek = weekNav.currentWeek;
-                window.currentWeek = currentWeek;   /* SDD cohort-venue-replace-now T1: the venue page's window-channel parity (venue :814-826) — the inline-btn's currentWeek reads the GLOBAL; without this the handoff carries a stale boot week */
+                window.currentWeek = currentWeek;   /* the same channel the venue page reads: the handoff button reads this global, and without it the handoff carries a stale boot week */
                 buildTimetable();
             }
 
             function nextWeek() {
                 weekNav.nextWeek();
                 currentWeek = weekNav.currentWeek;
-                window.currentWeek = currentWeek;   /* SDD cohort-venue-replace-now T1: same channel parity */
+                window.currentWeek = currentWeek;   /* the same window channel */
                 buildTimetable();
             }
 
             function selectWeek(index) {
                 weekNav.selectWeek(parseInt(index, 10));
                 currentWeek = weekNav.currentWeek;
-                window.currentWeek = currentWeek;   /* SDD cohort-venue-replace-now T1: same channel parity */
+                window.currentWeek = currentWeek;   /* the same window channel */
                 buildTimetable();
             }
 
             function goToday() {
                 weekNav.jumpToToday();
                 currentWeek = weekNav.currentWeek;
-                window.currentWeek = currentWeek;   /* SDD cohort-venue-replace-now T1: same channel parity */
+                window.currentWeek = currentWeek;   /* the same window channel */
                 buildTimetable();
             }
 
@@ -764,13 +752,10 @@
                 updateWeekArrows(currentWeek <= 0, currentWeek >= weekData.length - 1);
             }
 
-            /* ═══ The paper (SDD timetable-print-v2, 2026-11-16) ═══
-               The sheet is its own table, built by the SAME builder from a set derived
-               here (design §1). The context is a COHORT CODE — not a person, so no ID
-               prints — and it is read from the selects on every rebuild, because those
-               change without a navigation (design §6.2). Ownership is the page's OWN
-               test (`e.lecturer === viewer`), which is what the key's ownership line
-               promises; the venue payload's `e.mine` does not exist on this page. */
+            /* The printed sheet is its own table built by the same builder from a
+               set derived here. The context is a cohort code, read from the selects
+               on every rebuild because they change without a reload. Ownership is
+               this page's own test against the viewer. */
             function printSelectedText(id, fallback) {
                 var sel = document.getElementById(id);
                 if (!sel || sel.selectedIndex < 0) return fallback;
@@ -988,9 +973,8 @@
             /* ════════ MODAL ════════ */
 
             function openModal(event, di) {
-                /* SDD cohort-venue-replace-now T1 (my-timetable :151 / venue
-                   :295 parity): write the window channel FIRST — the footer
-                   button's click reads it; the gate below then decides. */
+                /* Write the window channel first, because the footer button reads
+                   it; the gate below decides whether the button shows. */
                 window.currentModalEvent = event;
                 /* BMSE3153-class-info (user law 2026-10-27): the class
                    reference's OWN membership — the cohortSelect filters the
@@ -1018,16 +1002,10 @@
                     ]
                 });
 
-                /* SDD cohort-venue-replace-now T1: the venue gate family
-                   (venue-timetable :315–318, byte-parity) — OWN + conflict,
-                   fail-closed (display:none default). The cohort payload
-                   keys the ownership at event.lecturer (baseEvent) and the
-                   conflict at event.status — PLUS the page's own holiday-day
-                   conflict definition (the statusClassFn's isConflict:
-                   (days[event.di] && days[event.di].holiday) || status ===
-                   'conflict') — the AMSE2003 (T) Dec 24 class app is
-                   status-normal but sits ON the W14 holiday — the honest
-                   own-conflict gate reads BOTH. */
+                /* Show Replace Now only for your own conflicted class, and hide it
+                   by default. Ownership reads the event's lecturer and the conflict
+                   reads its status, plus this page's holiday rule, so a class on a
+                   holiday day counts as conflicted even when its status is normal. */
                 /* venue-status-parity T9 (bug #4): the gate is the SERVED
                    exact-pair conflict fact, byte-parity with my-timetable — the
                    hand-rolled `holiday || status === 'conflict'` heuristic could

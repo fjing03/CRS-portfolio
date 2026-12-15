@@ -11,44 +11,26 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * THE original-occurrence ownership planner (SDD cancelled-slot-reuse, design
- * D3 — the ORIGINAL-RESERVATION rule).
+ * Find every half-hour cell an original class occurrence should occupy, then
+ * classify each row: original, available, held by a request, missing, or
+ * ambiguous. Rows that carry the class ID outside those coordinates are reported
+ * and never released.
  *
- * Given an occurrence `(semester_id, class_session_id, original_week)` and the
- * session's immutable recurring coordinates (its own day/venue/start/end), it
- * discovers every expected 30-minute cell, classifies each one, and reports
- * every row carrying the source id OUTSIDE the occurrence's coordinates —
- * never selecting by week or room alone, never guessing:
+ * A request holds a cell through its slot links, or through its anchor and
+ * stored width when it has no links. A live request outranks a stale class ID on
+ * the row. Every other combination is ambiguous and refuses the release rather
+ * than guess: duplicate occupied rows, unexplained pending state, another owner,
+ * inactive links, a run that is not contiguous and in one room, a claim whose
+ * cell state contradicts the request, or a lifecycle that contradicts the
+ * original reservation.
  *
- *   original      exactly one occupied row, source-owned coordinates, no live
- *                 claim and no successful slot-changing request audit
- *   available     every matching row already available (duplicate available
- *                 rows included, stale ids ignored) — no-op
- *   request_held  a pending/approved request owns the cell through a FULLY
- *                 coherent junction receipt or the documented junction-less
- *                 anchor/span fallback (via `ReplacementRequestMapper::spanFromAnchor()`)
- *                 — the live claim outranks any stale `class_session_id`
- *   missing       no expected row
- *   ambiguous     duplicate coordinates with a non-available row, unexplained
- *                 pending, mismatched occupied owner, inactive/orphan link,
- *                 a receipt that is not one contiguous same-room run opened
- *                 by the request's own anchor, a claim whose cell states
- *                 contradict the request (a PENDING claim on an OCCUPIED cell
- *                 is NOT owner proof), a malformed fallback span, conflicting
- *                 owners, a live claim on an available row, or a successful
- *                 request lifecycle contradicting the original provenance
+ * Provenance comes from successful slot-changing request audits, where the old
+ * and new status are both set and differ. Conflict attempts and summaries that
+ * change no status do not count.
  *
- * Provenance law (D3): provenance is read from SUCCESSFUL slot-changing
- * request audits (`old_status`/`new_status` both set AND different —
- * non-transition summaries and conflict attempts never qualify;
- * `class_cancelled`/maintenance receipts are outside the request family). A
- * stale matching class id never overrides that evidence.
- *
- * This service is SELECT-ONLY: it never locks and never writes. Runtime
- * callers plan provisionally, lock {@see OriginalOccurrencePlan::$candidateSlotIds}
- * and {@see OriginalOccurrencePlan::$claimingRequestIds} (plus their own
- * landing cells) inside their transaction, re-plan, and hand the fresh plan
- * to `App\Actions\ReleaseOriginalOccurrenceSlots`.
+ * Read-only: this service never locks or writes. Callers plan before locking,
+ * lock the plan's candidate slots and claiming requests, then plan again and
+ * pass the result to `App\Actions\ReleaseOriginalOccurrenceSlots`.
  */
 final class OriginalOccurrenceReservation
 {
@@ -56,24 +38,16 @@ final class OriginalOccurrenceReservation
     private const CELL_MINUTES = 30;
 
     /**
-     * THE strict default request-claim validation (SDD cancelled-slot-reuse) —
-     * it and the occurrence planner's `claimsFor()` share ONE private
-     * geometry/state core ({@see junctionRunVerdict()},
-     * {@see fallbackRunVerdict()}, {@see claimStateMatches()}) so the rules
-     * can never drift apart. This public proof runs the core with the STRICT
-     * state policy; the planner's classification pass runs the SAME core with
-     * the explicit `allowAvailable` tolerance so `classifyCell` can still
-     * report `active_claim_on_available_row` — here an AVAILABLE receipt cell
-     * is a refusal, never proof. SELECT-only: no locks, no writes.
+     * Prove that a request fully holds the cells it claims. Refuses cells that are
+     * available, freed, or in another state than the request's own. Shares its
+     * geometry and state rules with the occurrence planner, which tolerates
+     * available cells so it can report them as `active_claim_on_available_row`.
+     * Read-only.
      *
-     * A claim only counts when it is ACTIVE (pending/approved — the opt-in is
-     * fail closed, a decided request owns nothing) and its ENTIRE receipt run
-     * is coherent: one semester/week/day/room, contiguous 30-minute cells
-     * opened by the request's own anchor in the request's semester, every
-     * member present, and every cell's status EQUAL to the claim state. The
-     * release-consumed verdict is stricter than the occurrence planner's
-     * duplicate tolerance on purpose: a receipt cell the claim no longer holds
-     * (already freed) is a refusal, never proof.
+     * A claim counts only while its request is pending or approved, and only when
+     * the whole run is coherent: one semester, week, day, and room, with
+     * contiguous half-hour cells opened by the request's own anchor, every member
+     * present, and every cell in the claim state.
      */
     public function validateRequestClaim(ReplacementRequest $request): RequestClaimEvidence
     {
@@ -94,10 +68,9 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * The junction receipt: one contiguous same-room run opened by the
-     * request's own anchor, every member present, every cell in the claim
-     * state. Landing = the junction ids exactly (the receipt owns its cells
-     * by id — the seeded duplicate rows never enter the release set).
+     * The linked slot run: contiguous, one room, opened by the request's anchor.
+     * The links define the released cells by ID, so duplicate available rows on
+     * the same coordinates stay out.
      *
      * @param  list<int>  $junctionIds
      */
@@ -111,8 +84,7 @@ final class OriginalOccurrenceReservation
 
         foreach ($junctionIds as $junctionId) {
             if (! isset($rows[$junctionId])) {
-                // A receipt member whose slot row vanished — the run cannot be
-                // read, so it proves nothing (fail closed).
+                // A missing member means the run cannot be read, so it proves nothing.
                 return new RequestClaimEvidence('orphan_link', [], $junctionIds, 'junction', $junctionId);
             }
         }
@@ -148,12 +120,10 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * The junction-less anchor/span fallback: a real non-midnight-wrapping run
-     * in the request's own semester. The proven cells are, per covered
-     * coordinate, the row in the claim state — the seeded grid keeps duplicate
-     * `available` rows on the same coordinates and they are never the claim.
-     * A covered coordinate holding NO claim-state row is a stale receipt there
-     * (D3 fail closed): refuse, never silently shrink the release set.
+     * The fallback claim for a request with no slot links: its anchor plus stored
+     * width, mapped inside its own semester. Duplicate available rows on the same
+     * coordinates are never the claim. If a covered coordinate has no row in the
+     * claim state, refuse the release instead of shrinking it silently.
      */
     private function validateFallbackClaim(ReplacementRequest $request, string $expectedState): RequestClaimEvidence
     {
@@ -230,19 +200,9 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * THE shared junction-run verdict (ONE geometry/state law, two consumers
-     * — the occurrence planner's `claimsFor()` and the strict public
-     * `validateRequestClaim()` run this instead of two inline copies). The
-     * rows are the run's members IN TIME ORDER, every member present (a
-     * vanished member is the caller's own orphan verdict, not geometry).
-     * Verdict:
-     *
-     *   reason — `contradictory_claim` (the anchor must OPEN its own run in
-     *            the request's semester), `malformed_receipt` (half-cell
-     *            width, a gap/overlap, or the run spread over more than one
-     *            semester/week/day/room), `claim_state_mismatch` (a cell not
-     *            in the claim state under the caller's policy) or null;
-     *   refusalSlotId — the first cell that carried the verdict.
+     * Check one ordered run of rows. Rows must be contiguous half-hour cells in
+     * one semester, week, day, and room, opened by the request's anchor, and
+     * every member must exist and match the claim state.
      *
      * @param  list<TimeSlot>  $orderedRows
      * @return array{reason: string|null, refusalSlotId: int|null}
@@ -271,8 +231,7 @@ final class OriginalOccurrenceReservation
             }
 
             if (! $this->claimStateMatches((string) $row->status, $expectedState, $allowAvailable)) {
-                // a stale receipt cell (freed already) or a claim under another
-                // booking's state proves nothing — refuse, never steal
+                // A freed cell, or one held by another request, proves nothing.
                 $stateMismatch = true;
                 $refusalSlotId ??= (int) $row->id;
             }
@@ -306,21 +265,13 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * THE shared fallback-run geometry (ONE full-range law, two consumers —
-     * `claimsFor()` and `validateRequestClaim()` no longer each carry their
-     * own anchor/semester/span/wrap checks). The verdict of mapping the
-     * junction-less claim's anchor + stored span:
+     * Map a claim's anchor and stored width to a run. A usable run sits on one day
+     * in the claim's semester. A claim with no readable anchor, an unplaceable
+     * width, or an anchor in another semester proves nothing. A run that passes
+     * midnight or reads backwards is ambiguous.
      *
-     *   placeable — the span maps to a real non-midnight-wrapping run; the
-     *               span/start/end fields are set;
-     *   unreadable — no readable anchor, no mappable span, or the anchor sits
-     *               in another semester — the claim proves nothing anywhere;
-     *   wrapping  — the mapped run wraps past midnight or reads backwards —
-     *               D3: ambiguous wherever it appears.
-     *
-     * The junction run (when one exists) is authoritative and this mapping is
-     * never consulted for it; here the stored span metadata is the only
-     * geometry a legacy junction-less claim has.
+     * Linked runs take precedence; this mapping only describes requests with no
+     * links.
      *
      * @return array{verdict: 'placeable'|'unreadable'|'wrapping', span: array{week: int, day: int, venue_id: int, start: string, end: string, count: int}|null, start: Carbon|null, end: Carbon|null}
      */
@@ -415,12 +366,10 @@ final class OriginalOccurrenceReservation
     public function __construct(private readonly ReplacementRequestMapper $mapper = new ReplacementRequestMapper) {}
 
     /**
-     * The slot ids a runtime caller must lock before (re)planning: every row at
-     * the occurrence's expected coordinates, every row carrying the source id
-     * (out-of-range reporting), every member of any consulted receipt run, and
-     * the anchor of every active request the anchor/span fallback consults (an
-     * anchor may sit outside the session's own range and still cover its first
-     * cells). Ascending, unique.
+     * Slots a caller must lock before planning: every row at the expected
+     * coordinates, every row carrying the class ID elsewhere, every member of a
+     * consulted linked run, and the anchor of each request whose fallback claim
+     * could cover the occurrence. Ascending and unique.
      *
      * @return list<int>
      */
@@ -593,10 +542,9 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * Active requests whose junction-less anchor/span claim could cover the
-     * occurrence: pending/approved rows of the semester anchored in the
-     * occurrence's week/day/room. The fallback only speaks for requests
-     * WITHOUT junction rows — a live receipt owns its cells directly.
+     * Pending or approved requests that could cover the occurrence through the
+     * fallback: anchored in its week, day, and room. Requests with links own their
+     * cells directly and are not consulted here.
      *
      * @return Collection<int, ReplacementRequest>
      */
@@ -631,10 +579,10 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * Every slot id of the receipt runs the claims consult: junction rows
-     * touching the expected coordinates plus the FULL run of each such active
-     * request (a receipt member outside the occurrence still decides whether
-     * the run is coherent, so it must be locked too).
+     * Every slot of the runs these claims read: linked rows touching the expected
+     * coordinates plus the full run of each such active request. A member outside
+     * the occurrence still decides whether the run is coherent, so it must be
+     * locked too.
      *
      * @param  Collection<int, TimeSlot>  $expected
      * @return list<int>
@@ -670,25 +618,15 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * Resolve every live ownership claim on the expected rows.
+     * Resolve every live claim on the expected rows. A claim counts only when its
+     * whole run is coherent (one semester, week, day, and room, contiguous cells
+     * opened by the request's anchor) and every cell matches the request state.
+     * Anything else is ambiguous: an off-room or off-day run, a contradicting
+     * anchor, an inactive link, a pending claim on an occupied cell, or a
+     * malformed fallback width.
      *
-     * A claim only counts when its ENTIRE receipt run is coherent: one
-     * semester/week/day/room, contiguous 30-minute cells opened by the
-     * request's own anchor, and every cell's status matching the request
-     * state (pending → pending, approved → occupied). Anything else — an
-     * off-room/off-day/non-contiguous run, a contradictory anchor, an
-     * orphan/inactive link, a pending claim on an occupied cell, a malformed
-     * fallback span — is ambiguous evidence, never a proven owner (D3, fail
-     * closed). Claims anchored in another room/week are unrelated and say
-     * nothing about this occurrence.
-     *
-     * The run/state verdicts come from the SAME private core
-     * `validateRequestClaim()` uses ({@see junctionRunVerdict()},
-     * {@see fallbackRunVerdict()}, {@see claimStateMatches()}) — here with
-     * the planner's explicit AVAILABLE tolerance: an available receipt cell
-     * stays quiet so `classifyCell` can emit `active_claim_on_available_row`,
-     * while the strict public proof refuses the same cell (the state policy
-     * is the only difference, and it is deliberate).
+     * Available cells are tolerated here so classification can report them; the
+     * strict proof in `validateRequestClaim()` refuses the same cells.
      *
      * @param  Collection<int, TimeSlot>  $expected
      * @param  Collection<int, ReplacementRequest>  $fallbacks
@@ -706,7 +644,7 @@ final class OriginalOccurrenceReservation
             return ['bySlot' => [], 'issues' => [], 'requestIds' => [], 'receiptSlotIds' => []];
         }
 
-        // The LIVE receipts — one link per slot (the UNIQUE time_slot_id law).
+        // One link per slot; the database enforces uniqueness.
         $links = DB::table('replacement_request_slots as l')
             ->leftJoin('replacement_requests as r', 'r.id', '=', 'l.replacement_request_id')
             ->whereIn('l.time_slot_id', $slotIds)
@@ -779,8 +717,7 @@ final class OriginalOccurrenceReservation
                 $row = $receiptRows[$receiptId] ?? null;
 
                 if ($row === null) {
-                    // A receipt member whose slot row vanished — the run
-                    // cannot be read, so it proves nothing (fail closed).
+                    // A missing member means the run cannot be read.
                     foreach ($intersecting as $slotId) {
                         $issues[$slotId] ??= 'orphan_link';
                     }
@@ -819,7 +756,7 @@ final class OriginalOccurrenceReservation
             }
         }
 
-        // The anchor/span fallback — junction-less active claims only (D3).
+        // The fallback covers requests with no links only.
         if ($fallbacks->isNotEmpty()) {
             $fallbackIds = $fallbacks->pluck('id')
                 ->map(fn ($id): int => (int) $id)
@@ -924,11 +861,8 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * The successful slot-changing request lifecycle evidence on the rows that
-     * would otherwise classify as the pristine recurring reservation. Conflict
-     * attempts carry null statuses and never qualify; non-transition summaries
-     * (old == new) are not slot changes; `class_cancelled`
-     * (cancellation/maintenance) receipts are outside the request family.
+     * Request audits that changed a slot on these rows. Conflict attempts, no-op
+     * summaries, and cancellations are not slot changes and never count.
      *
      * @param  Collection<int, TimeSlot>  $expected
      * @return list<int>
@@ -962,9 +896,8 @@ final class OriginalOccurrenceReservation
     }
 
     /**
-     * Classify ONE coordinate from its rows, the resolved claims and the
-     * lifecycle evidence. Order matters: duplicate ambiguity, then claim
-     * issues, then live ownership, then the row's own state.
+     * Classify one coordinate: duplicate ambiguity first, then claim problems,
+     * then live ownership, then the row's own state.
      *
      * @param  Collection<int, TimeSlot>  $rows
      * @param  array{bySlot: array<int, list<int>>, issues: array<int, string>, requestIds: array<int, int>, receiptSlotIds: list<int>}  $claims
@@ -1004,8 +937,7 @@ final class OriginalOccurrenceReservation
 
         $owners = array_values(array_unique($owners));
 
-        // Request ownership outranks every legacy id — including on a row that
-        // still carries the source session's own id (D3/S03).
+        // Request ownership outranks every legacy class ID on the row.
         if ($owners !== []) {
             if ($anyNonAvailable) {
                 return new OriginalOccurrenceEntry(

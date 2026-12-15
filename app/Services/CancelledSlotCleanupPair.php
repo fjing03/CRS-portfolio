@@ -3,16 +3,14 @@
 namespace App\Services;
 
 /**
- * One cancellation PAIR of the cleanup inventory (SDD cancelled-slot-reuse,
- * design D9, spec S26): a non-maintenance `class_cancelled` audit identifying
- * an exact `(class_session_id, week_number)` plus the matching CURRENT
- * class_exceptions row — the same discriminator the display side
- * (`TimetableEventIdentity`, D5/S13) must use.
+ * One cancellation pair: a real cancellation audit for a class and week, plus the
+ * matching current exception row. The display side uses the same test to decide
+ * whether a pair is cancelled.
  *
- * `contradiction` is null for a clean pair and carries the exclusion reason
- * otherwise (duplicate audits, undo evidence, missing/multiple exceptions,
- * reason mismatch, missing session row) — a contradicted pair is reported
- * and excluded, never repaired.
+ * `contradiction` is null for a clean pair and otherwise carries why the pair is
+ * excluded: duplicate audits, undo evidence, missing or multiple exceptions, a
+ * reason mismatch, or a missing class row. A contradicted pair is reported, never
+ * repaired.
  */
 final class CancelledSlotCleanupPair
 {

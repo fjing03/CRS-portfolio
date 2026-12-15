@@ -5,11 +5,9 @@ namespace App\Support;
 use App\Models\User;
 
 /**
- * The ONE place that knows each role's default page.
- *
- * SDD login-access-403 (2026-11-07): the landing page after login, the target for
- * a signed-in user who opens a login page, and the 403 page's "Go Back" all read
- * this — a single source, so the three can never disagree.
+ * Each role's landing page, in one place. The login redirect, the redirect for a
+ * signed-in user who opens a login page, and the 403 page's back target all read
+ * it, so they cannot disagree.
  */
 final class DefaultPage
 {

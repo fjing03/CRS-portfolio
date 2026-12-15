@@ -19,12 +19,11 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Mock Data Fallback (SDD: wire-backend-into-refactored-ui, D10)
+    | Mock Data Fallback
     |--------------------------------------------------------------------------
     |
-    | When true, the 9 UI routes serve the untouched legacy mock templates
-    | (byte-identical) instead of the wired Livewire components. Same RBAC
-    | middleware applies in both modes. Route-level branch: routes/web.php.
+    | When true, the UI routes serve the original templates unchanged instead of
+    | the Livewire pages. The same role middleware applies in both modes.
     |
     */
 

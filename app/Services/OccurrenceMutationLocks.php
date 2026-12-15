@@ -11,41 +11,23 @@ use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
- * THE occurrence-mutation lock boundary (SDD cancelled-slot-reuse, design
- * D4) — one helper that every mutating path (cancellation, approval) calls
- * INSIDE its own transaction before any write:
+ * Lock everything an occurrence write touches, inside the caller's transaction:
  *
- *   1. transaction-level advisory locks for every affected SOURCE class
- *      session id, ascending (the fixed CRS namespace via
- *      {@see OccurrenceWriteLock} — contention throws before any write);
- *   2. the affected `class_sessions` rows, ascending id;
- *   3. the complete request union, ascending id — the items' own active
- *      source requests, the provisional plans' live claims, and every extra
- *      request id the caller passes (the approval path's deciding request);
- *   4. the complete slot union, ascending id — the provisional plans'
- *      candidate cells plus EVERY union request's landing cells (junction
- *      members, or the legacy anchor/span fallback via
- *      {@see OriginalOccurrenceReservation::validateRequestClaim()}).
+ *   1. advisory locks for each source class session, ascending;
+ *   2. the class session rows, ascending;
+ *   3. every related request, ascending: the items' own active requests, the
+ *      plans' live claims, and any extra request the caller passes;
+ *   4. every related slot, ascending: the plans' candidate cells plus each
+ *      request's landing cells.
  *
- * Provisional discovery is only a lock-set estimate read from PRE-LOCK
- * state. After the request rows are locked, EVERY union request's claim
- * identity is re-derived FRESH (source session, anchor, stored span, the
- * complete landing set via the shared claim validation) and must match the
- * provisional capture EXACTLY — a subset would let a receipt that gained,
- * lost or moved landing cells slip a stale union past the locks and make a
- * nested release acquire slots out of order. Any difference is membership
- * drift and the helper refuses with
- * {@see OriginalOccurrenceReleaseException} before the slots are locked —
- * the caller rolls back and answers its refresh/retry refusal. The items'
- * own active source requests are re-read under the locks too, and must be
- * the SAME set (the occurrence's attached-request membership is unchanged,
- * never merely a subset). The helper NEVER acquires extra lower-order locks
- * out of order, and NEVER judges a plan's own refusals (missing/ambiguous
- * cells): those ride home in the returned plans and the caller decides
- * which one matters.
+ * The lock set is an estimate read before locking. Once the requests are locked,
+ * each one's identity is read again and must match the estimate exactly. A claim
+ * that gained, lost, or moved cells would otherwise let a nested release take
+ * slots out of order, so any difference refuses with
+ * {@see OriginalOccurrenceReleaseException} before the slots are locked.
  *
- * No outer transaction is opened here — the CALLER owns the transaction,
- * exactly as `ReleaseOriginalOccurrenceSlots` requires.
+ * A plan's own refusals are not judged here. They return with the plans, and the
+ * caller decides. The caller owns the transaction.
  */
 final class OccurrenceMutationLocks
 {

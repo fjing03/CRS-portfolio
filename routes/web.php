@@ -8,9 +8,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
-/* SDD login-access-403 (2026-11-07): a signed-in user must never see a login
-   page again — `guest` sends them to their role's default page (the target is
-   App\Support\DefaultPage, wired in bootstrap/app.php's redirectUsersTo). */
+/* A signed-in user must never see a login page again, so the guest middleware
+   sends them to their role's page. The target comes from App\Support\DefaultPage. */
 Route::get('/login/student', function () {
     return view('auth.login-student');
 })->middleware('guest')->name('login.student');
@@ -21,13 +20,13 @@ Route::get('/login/staff', function () {
 
 /*
 |--------------------------------------------------------------------------
-| UI pages (SDD: wire-backend-into-refactored-ui — D10 branch)
+| UI pages
 |--------------------------------------------------------------------------
 |
-| Single-point branch: when mock_fallback is off AND the Livewire component
-| class exists, the route serves the component; otherwise the untouched
-| legacy design template. Identical middleware either way, auth FIRST (D3)
-| so guests get the FR 4.14 login redirect before role checks run.
+| One branch decides: when the mock fallback is off and the Livewire component
+| exists, the route serves the component; otherwise it serves the original
+| template. The middleware is the same either way, with authentication first, so
+| a guest gets the login redirect before any role check.
 |
 */
 
@@ -50,11 +49,9 @@ $uiPages = [
         'nav' => 'my-timetable',
         'mw' => ['auth', 'role:student'],
     ],
-    /* 2026-11-09 (SDD student-class-replacements R5): the page lists every
-       CONFLICTED class of the student's cohort and where each replacement stands,
-       so it is "Class Replacements", not a history. The old address stays alive as
-       a SECOND address (house practice: several addresses, no redirect, query
-       strings survive) because a bookmark may still hold it. */
+    /* The page lists every conflicted class in the student's cohort and where each
+       replacement stands, so it reads as Class Replacements rather than a history.
+       The old address still works, because a bookmark may hold it. */
     '/student-class-replacements' => [
         'component' => 'App\Livewire\ReplacementHistory',
         'legacy' => 'ui-design-templates.replacement-history-UI-design-template',
@@ -131,10 +128,9 @@ Route::redirect('/cohort-timetable-ui', '/student-timetable');
 Route::middleware(['auth'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 
-    /* SDD notifications-real-bridge (D3): the durable mark-read endpoints —
-       the capture-phase click fires a keepalive fetch BEFORE the native
-       navigation (the D4 law with the DB read_at state). Idempotent,
-       auth-scoped. */
+    /* The mark-read endpoints. The click posts before the browser follows the link,
+       so a navigation cannot cancel the write. Scoped to the signed-in user, and safe
+       to repeat. */
     Route::post('notifications/read', [NotificationReadController::class, 'read'])->name('notifications.read');
     /* 2026-10-29: POST /notifications/read-all DELETED — the user's Option A
        ruling. The mark-all is the island's wire:click="markAll" (instant

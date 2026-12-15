@@ -5,20 +5,13 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * SDD replacement-span-persistence T1 — the request remembers its own length.
+ * Adds the stored block width so a request remembers how long it was after its
+ * slot links are released.
  *
- * A replacement slot is a 30-minute cell, so a 1-hour class books two of them and
- * a 2-hour class four. The run lived only in `replacement_request_slots`, and the
- * release actions (RejectRequest / CancelPendingRequest / AutoRejectRequest)
- * DELETE those rows to free the cells — leaving the anchor (the span's FIRST
- * cell) as the sole evidence. `spanFromAnchor()` assumed `count = 1`, so every
- * rejected or cancelled request displayed 30 minutes and a truncated end time
- * (user report 2026-11-07, requests #24 and #37).
- *
- * ADDITIVE ONLY: one nullable column, no default, no index, no data statement.
- * A null row keeps today's anchor behaviour byte-identically, so this migration
- * cannot change a single display until a row carries a value (the backfill
- * command fills old rows; every new submit writes it).
+ * A replacement slot is a half-hour cell, so a one-hour class books two and a
+ * two-hour class four. The width lived only in the link rows, which the release
+ * actions delete, leaving the anchor as the only evidence and every request
+ * reading as half an hour. A null width keeps the single-cell behaviour.
  */
 return new class extends Migration
 {

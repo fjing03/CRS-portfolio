@@ -7,38 +7,25 @@ use App\Models\ClassException;
 use Illuminate\Support\Collection;
 
 /**
- * THE shared event-identity + cancellation-provenance contract
- * (SDD cancelled-slot-reuse A11 — design D5, specs S13/S14/R4).
+ * Event identity and cancellation evidence for every timetable page.
  *
- * Two jobs, one home — every timetable payload builder (the
- * ResolvesTimetableTimeline pages AND VenueTimetable) and the later
- * `classes:release-cancelled-slots` CLI read the SAME public API:
- *
- * 1. STABLE EVENT IDENTITY (D5). Every payload event carries an `eventKey`
- *    the JS consumes instead of inventing identities from coordinates:
+ * 1. Each event carries a stable key, and the browser uses it instead of building
+ *    identities from coordinates:
  *
  *        occ:<semester>:<class_session>:<week>   an original occurrence
- *        request:<requestId>                     a landing request event
+ *        request:<requestId>                     a replacement
  *
- *    Same coordinates, same source session or same start NEVER mean the same
- *    event — distinct keys never merge, and combined-cohort duplicates of the
- *    SAME key merge their cohort facts ONCE ({@see dedupeSameKey()}).
+ *    Same coordinates never mean the same event. Duplicates with the same key
+ *    merge their cohort facts once.
  *
- * 2. THE S13 CANCELLATION DISCRIMINATOR. A pair is a REAL user cancellation
- *    only when BOTH halves agree on the exact (class_session, week):
+ * 2. A cancellation is real only when both halves agree on the class and week: a
+ *    current exception row and a cancellation audit naming that pair.
  *
- *        a current class_exceptions row
- *        + a NON-maintenance `class_cancelled` audit naming that pair
+ *    An approval's `official_event` stamp alone proves nothing, because the
+ *    approval flow writes that same reason. Audit-only evidence is reported, never
+ *    repaired or invented.
  *
- *    `official_event` alone is NOT proof — the approval flow stamps that same
- *    reason value (ApproveRequest D3), so a stamp-only pair is reported as
- *    {@see PROVENANCE_STAMP_ONLY} and never gains cancelled history from
- *    overlap. Maintenance receipts (the cleanup CLI's `maintenance = true`
- *    audits) are not user evidence either. Missing/contradictory evidence is
- *    REPORTED ({@see PROVENANCE_AUDIT_ONLY}), never repaired or invented.
- *
- * The service is READ-ONLY: it never writes, never migrates, never decides
- * availability.
+ * Read-only: it never writes and never decides availability.
  */
 final class TimetableEventIdentity
 {

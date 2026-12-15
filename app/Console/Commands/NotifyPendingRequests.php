@@ -8,10 +8,9 @@ use App\Support\Notifications\NotificationEmitter;
 use Illuminate\Console\Command;
 
 /**
- * The pending-request reminder (SDD notifications-real-bridge D5): one
- * `awaiting` row per PL per pending request older than the threshold
- * (24 h default). Deduped until read — an UNREAD awaiting row for the
- * same (user, request) skips; a READ one re-arms on the next run.
+ * Remind Programme Leaders about pending requests: one reminder per leader per
+ * request older than the threshold, 24 hours by default. An unread reminder for
+ * the same request is not repeated; once read, the next run may send another.
  */
 final class NotifyPendingRequests extends Command
 {

@@ -1,16 +1,12 @@
-{{-- ui-tt-chrome — the Batch A shell of SDD my-timetable-responsive-prompt
-     (lane frozen 2026-11-15). This is the lane's ONLY new shared view: it wraps the
-     caller's own week row (a STATIC wrap, never a runtime move), then emits the day
-     strip, the tools row, the agenda mount, the next-class hint and the Week summary
-     sheet — markup contract = design §4.1, byte for byte.
+{{-- ui-tt-chrome: the responsive timetable shell. It wraps the caller's own week
+     row without moving it, then adds the day strip, the tools row, the agenda
+     mount, the next-class hint, and the week summary sheet.
 
-     Every control here is bound by TimetableResponsive (public/js/ui-common.js); there
-     is no inline onclick, so nothing needs exporting. Every rule that styles this
-     markup lives under `.tt-responsive` in public/css/theme.css, so a page that does
-     not carry the scope class renders exactly as it does today (R1).
+     Every control here is bound by the responsive helper in `ui-common.js`, so
+     nothing needs an inline handler. The styling lives under `.tt-responsive` in
+     `theme.css`, so a page without that scope class renders as it does today.
 
-     NOT WIRED YET: no blade includes this file in Batch A. My Timetable opts in at T11
-     (phase A) and Student My Timetable at T14 (phase B). --}}
+     The timetable pages include this file as they adopt the responsive layout. --}}
 @php
     /* Blade vars (design §4.1):
        - $ttScope    the class hook the CALLER puts on its page root

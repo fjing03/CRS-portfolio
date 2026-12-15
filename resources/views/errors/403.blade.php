@@ -92,9 +92,8 @@
         <div class="error-code">403</div>
         <div class="error-title">Access Denied</div>
         <div class="error-message">You don't have permission to access this page.</div>
-        {{-- SDD login-access-403 (2026-11-07): "Go Back" returns the user to THEIR
-             default page (staff / student, App\Support\DefaultPage), never a bare
-             `/` — a guest keeps the welcome page. --}}
+        {{-- Go Back returns the user to their own role's landing page, never a bare
+             root. A guest keeps the welcome page. --}}
         <a href="{{ \App\Support\DefaultPage::for(auth()->user()) }}" class="btn-back">Go Back</a>
     </div>
 </body>

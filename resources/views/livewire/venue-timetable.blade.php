@@ -1,25 +1,16 @@
-{{-- Livewire full-page view (SDD: venue-timetable-db; rewritten to event blocks
-     by venue-event-blocks-db). Real slot-level data feeds the shared grid
-     engine in cellRender mode — the frozen two-axis block language (colour =
-     status, border = ownership). READ-only v1 (booking = Slice B). Legacy mock
-     template untouched for the D10 fallback. Week nav is client-side (Slice A
-     pattern); venue switching navigates `?venue=` (full render, scripts re-run).
+{{-- Venue timetable: real slot data drawn by the shared grid, in block mode
+     where colour is the status and border thickness is ownership. Read only.
+     Week navigation runs in the browser and switching venue reloads the page
+     through `?venue=`, so deep links work and scripts rerun.
 
-     cohort-venue-responsive-port PHASE 2 — dated 2026-11-17 — the page root carries the
-     shared `.tt-responsive` scope with pageKey "venue", so TimetableResponsive
-     (public/js/ui-common.js) owns the narrower bands — one-day window below
-     768, two-day window 768–1023, three-day window 1024–1279 (bands.phoneMode
-     'window': the SAME shared _buildWindow renders the bookable grid at every
-     responsive width), and the existing full-week desktop at ≥1280 on BOTH
-     pointers (no wide-touch band on this page). The Week summary sheet holds
-     the legend + the five cards below 1280 (partials/ui-tt-chrome); the room
-     row sits OUTSIDE the chrome's sticky block so it scrolls away while the
-     week/day controls stay pinned. The free cells are rendered by the SAME
-     live state closures the desktop cellRender uses (roomCellState /
-     isServedTail / roomBeforeNextEvent / cellBlockedByLive / isSlotTooSoon),
-     and booking still goes through the live available-tooltip → Select a
-     Session modal → arrangement handoff — the prototype's mock preview and its
-     session-sheet restyle are NOT ported (approved proposal §3 exception). --}}
+     The page root carries the shared `.tt-responsive` scope with pageKey
+     "venue", so the responsive helper in `ui-common.js` owns the narrower
+     widths: one day below 768, two days from 768 to 1023, and three days from
+     1024 to 1279, with the full week from 1280 on both pointer kinds. Below
+     1280 the week summary sheet holds the legend and the five cards, while the
+     room row sits outside the sticky block so it scrolls away. Free cells use
+     the same state closures as the desktop grid, and booking still runs through
+     the available tooltip, the session picker, and the arrangement handoff. --}}
 
 @section('title', 'Venue Timetable')
 
@@ -85,15 +76,9 @@
            \A is the CSS line-break escape; white-space: pre-line makes the
            ::after pill honour it (it inherits from this cell). */
         .cell-available.cell-no-fit { --hover-label: 'Too Late\A to Book'; white-space: pre-line; cursor: not-allowed; }
-        /* SDD prompt too-late-red-cells (user law 2026-10-25, the red-cell
-           directive): no-fit cells must READ as not-bookable — red at REST
-           and a RED hover pill. Today they inherit the green/blue bookable
-           look (only the hover words differ), so users mistook them for
-           bookable slots. Tokens only: error red on both surfaces (the
-           .cell-occupied precedent). The bookable hover filter/brightness
-           stays off these (cursor: not-allowed already set above). Legend
-           frozen at 5 chips — the label stays the two-line text untouched.
-           .cell-too-soon is a DIFFERENT state — untouched. */
+        /* Cells that cannot be booked must look that way: red at rest and a red
+           hover pill, using the error colour on both. They are not the too-soon
+           state, which is separate. The legend keeps its five chips. */
         .cell-available.cell-no-fit { background: var(--color-error-container); }
         /* venue-timetable-bookable-cells (user ruling 2026-11-05): a free cell
            with too little room before the NEXT class is not bookable — but it
@@ -703,12 +688,10 @@
         'guideHasShortcuts' => true,
     ])
 
-    <!-- ─── JS-owned surface (wire:ignore): the grid cells, week navigation,
-         summary values and progress bar are all built client-side by the page
-         script — a Livewire update would morph the server's empty shells over
-         them (SDD arrange-intent-session-choice: the modal's wire call is this
-         page's first update). Venue switching is ?venue= full render, so the
-         server never needs to update inside this block. ─── -->
+    <!-- Built in the browser: the grid cells, week navigation, summary values,
+         and progress bar. A Livewire update would replace them with the server's
+         empty shells. Switching venue reloads the page, so no update needs to
+         happen inside this block. -->
     <div wire:ignore>
     <!-- ─── Responsive chrome + toolbar (cohort-venue-responsive-port PHASE 2,
          dated 2026-11-17) ───
@@ -769,13 +752,9 @@
     <!-- ─── Grid Wrapper ─── -->
     @include('partials.ui-grid-table')
 
-    <!-- ─── Print surfaces (SDD timetable-print-v2, 2026-11-16) ───
-         A room code and a room name already identify themselves, so no ID prints: one
-         em dash, spaces either side. The three empty-case traps are the design's own
-         (design §6.2) — `$venue` is an ARRAY and the empty-venues path passes
-         `name => ''`, so `??` would never fire and the sheet would print a bare
-         `Venue:`; a room with no name falls back to its code; and only when BOTH are
-         empty does it say `Select a venue`. -->
+    <!-- Print surfaces. A room code and name identify themselves, so no ID
+         prints. When the room has no name the code stands in, and only when both
+         are empty does the sheet say `Select a venue`. -->
     @php
         $printVenueCode = (string) ($venue['code'] ?? '');
         $printVenueName = (string) ($venue['name'] ?? '');
@@ -898,25 +877,18 @@
             <button class="btn-close-modal" onclick="closeModal()">Close</button>
         </div>
         <div class="modal-footer-right">
-            <button class="btn-replace-now" id="btnReplaceNow" style="display:none" onclick="goToReplacementFor(currentModalEvent?.sessionId, currentWeek + 1, 'venue-timetable')"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg> Arrange Replacement</button> <!-- SDD cohort-venue-replace-now T2 (user law 2026-10-24): currentWeek was the 0-BASED index — the arrangement's pinnedSessionPayload validates the 1-BASED human week (1..weeks); the raw index also made W1 a silent no-op (the !week guard ate index 0). The page's own other flows (intentSessionOptions, the arrange-URL fallback) already pass +1. -->
+            <button class="btn-replace-now" id="btnReplaceNow" style="display:none" onclick="goToReplacementFor(currentModalEvent?.sessionId, currentWeek + 1, 'venue-timetable')"><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg> Arrange Replacement</button> <!-- currentWeek is a 0-based index, but the handoff expects the 1-based week, so add one. Sending the raw index also made week 1 a silent no-op, because a zero week fails the guard. The page's other handoffs already add one. -->
         </div>
     @endsection
-    <!-- SDD cohort-venue-replace-now T2 (apply-phase receipt): the venue page
-         had this include BEFORE its modal-footer section — the shared
-         partial's section-check saw NO 'modal-footer' section yet and
-         rendered its fallback (Close only): the frozen class-modal-affordances
-         venue Replace Now button HAS NEVER RENDERED (its assert
-         `!r || display==='none'` accepts an ABSENT r).
-         Reordered AFTER the section (the my-timetable :94→:106 / cohort
-         :165→:174 order = the precedent) so the footer actually mounts.
-         NOTE: no @-directives may appear in this comment (Blade compiles
-         them even inside HTML comments — the 500 ParseError receipt
-         2026-10-25). -->
+    <!-- The shared class pop-up include renders its footer only when the
+         `modal-footer` section already exists, so it must come after that
+         section or its Replace Now button never appears. No Blade directives
+         may appear inside this comment; they are compiled even here. -->
     @include('partials.ui-class-detail-modal')
 
     @include('partials.ui-cancel-class-modal')
 
-    <!-- ─── Select a Session modal (SDD arrange-intent-session-choice D2) ─── -->
+    <!-- Select a session -->
     @include('partials.ui-intent-session-modal')
 
     <script>
@@ -1850,10 +1822,9 @@
                 return html;
             }
 
-            /* roomTypeHuman = the framing copy ONLY (page-local, user-frozen —
-               not the promote set). sessionTypesHuman folds into the SHARED law
-            helper (SDD lt-venue-capacity-rule D5 via ui-common.js); the
-            sentence's 'only' attaches ONLY to the P rooms keyed on raw. */
+            /* roomTypeHuman is local display copy. The session-type wording comes
+               from the shared helper, and the word "only" applies to practical
+               rooms only. */
             function roomTypeHuman(raw) {
                 return { lab: 'Lab', cisco_lab: 'Lab', tutorial: 'tutorial room', lecture_hall: 'lecture hall' }[raw] || raw;
             }
@@ -1949,14 +1920,10 @@
                 if (focusedCell) { try { focusedCell.focus(); } catch (e) {} }
             }
 
-            /* venue-cross-week-handoff (T2): occurrenceWeek = the picked row's
-               own occurrence week; the URL's &week= = THE PINNED occurrence's
-               week (pinnedSessionPayload's assumed meaning). The pre-select
-               (chooseSession(first) at the pool build) marks its row .active,
-               so the auto-picked first row's week threads too. Rows WITHOUT a
-               week (week:'' legacy rows) keep the viewed-week fallback
-               byte-for-byte. &date/&time stay the slot's own landing facts
-               (design D3). */
+            /* occurrenceWeek is the chosen row's own week, and the URL's week is
+               the pinned occurrence's week. The pre-selected first row threads its
+               week too. Rows without a week keep the viewed week. The date and time
+               stay the slot's landing facts. */
             function bookVenueWithSession(venueCode, date, time, code, sessionId, cohortLabel, occurrenceWeek) {
                 hideAvailableTooltip();
                 const bookingKey = venueCode + '|' + date + '|' + time;
@@ -2412,17 +2379,11 @@
                 });
             }
 
-            /* ═══ The paper (SDD timetable-print-v2, 2026-11-16) ═══
-               The sheet is its own table, built by the SAME builder (design §1). It is
-               built on the DEFAULT path — no `cellRender`, no `laneLayout`, no
-               `baseRowDays` — because on paper there are no free / no-room / too-soon /
-               held / holiday cells to blank, only class blocks (PR-15), and because the
-               builder's empty-week panel only runs without `cellRender`, so a week whose
-               only blocks are pending prints the truth instead of a blank table (PR-11).
-               Venue puts the COURSE in the top-left corner (the page already names the
-               venue) and leads with the COHORTS in the centre, one per line. Ownership
-               is the payload's own `e.mine` (the server's truth), which is what the
-               key's ownership line promises. */
+            /* The printed sheet is its own table built by the same builder on the
+               plain path, without cell rendering or lane layout: on paper only class
+               blocks appear, and an empty week still prints its heading. The venue
+               page names the course in the corner and leads with the cohorts, one
+               per line. Ownership comes from the payload's own `mine`. */
             function printCohortLines(e) {
                 if (e.cohorts && e.cohorts.length) return e.cohorts.slice();
                 return e.cohort ? [e.cohort] : [];
@@ -2573,13 +2534,10 @@
                            loud red blocks on public-holiday days ("your class
                            won't run"); everyone else's stay empty 'PH' cells. */
                         const offMine = info && info.event && day.holiday && info.event.mine;
-                        /* T21 (occurrence-week-pin-truthfulness rider): the PH
-                           branch splits — Sundays stay frozen (hide-all); PH
-                           days render their event blocks (derived + imported),
-                           the PH cell only when the cell carries NO event:
-                             OWN event → the loud 3px red (event-conflict)
-                             OTHERS' → the red hairline (event-public-holiday)
-                           (the D-P10 coexistence + the §10.0 two-axis rule). */
+                        /* On a holiday, Sundays stay hidden and other days print
+                           their blocks. A holiday cell with no block prints too:
+                           your own block is thick red, someone else's is a red
+                           hairline. */
                         if (day.sunday) {
                             const div = document.createElement('div');
                             div.className = 'cell-sun';
@@ -2628,8 +2586,8 @@
                             const cohTxt = (e.cohorts && e.cohorts.length) ? e.cohorts.join(' + ') : (e.cohort || '');
                             div.dataset.tip2 = [e.mine ? 'YOU' : (e.lecturer || '—'), cohTxt, eventStatusLabel(e, day.holiday).toUpperCase()].filter(Boolean).join(' · ');
                             if (day.holiday) {
-                                /* T21: on a PH day — OWN = loud 3px red, OTHERS =
-                                   the red hairline (the D-P10 two-axis shape) */
+                                /* On a holiday: your own block is thick red, someone
+                                   else's is a red hairline. */
                                 div.classList.add(e.mine ? 'event-conflict' : 'event-public-holiday');
                             } else if (e.status === 'replacement') {
                                 // USER 2026-10-19: the approved replacement carries the
@@ -2746,12 +2704,9 @@
                                carry, because only 30 minutes are left. */
                             const tail = cellState === 'nooffer' && isServedTail(di, hi);
                             if (cellState === 'free' || tail) {
-                                /* Available slot — frozen template :873–884. The
-                                   AVAILABLE card counts ONLY what the grid renders
-                                   bookable (user 2026-10-19: too-soon rows were
-                                   inflating it) — this branch is the single
-                                   counting point, so the card can never disagree
-                                   with the cells on screen. */
+                                /* A bookable cell. The available card counts only
+                                   cells the grid offers, so the card and the grid
+                                   cannot disagree. */
                                 countedAvailable++;
                                 const div = document.createElement('div');
                                 div.className = 'cell-content cell-available';

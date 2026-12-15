@@ -33,19 +33,16 @@ final class LocalTime
     }
 
     /**
-     * "What is today ON CAMPUS?" — the calendar the RULES ask (SDD
-     * `local-calendar-rules`, 2026-11-08).
+     * Today on campus.
      *
-     * `today()` (the framework helper) answers in the APP clock (UTC), so between
-     * 00:00 and 08:00 Malaysia time it still calls it yesterday: a class that has
-     * already happened reads "Approved", the landing week can be one week low on
-     * a Monday, and day-ago labels are off by one. This answers with the campus
-     * calendar instead — the SAME INSTANT, a different zone, so every instant
-     * comparison that uses it stays correct.
+     * The framework's today() answers in UTC, so before 08:00 in Malaysia it still
+     * calls it yesterday: a finished class reads as approved, a Monday opens last
+     * week, and day counts are one off. This returns the same instant in the campus
+     * zone, so comparisons stay correct.
      *
-     * NOT for stored stamps: `submitted_at` / `decided_at` / `created_at` stay
-     * UTC on purpose (writing campus time into those columns would corrupt the
-     * history). It is for calendar reads only.
+     * Not for stored stamps. Submitted, decided, and created times stay in UTC,
+     * because writing campus time into them would corrupt the history. Use this for
+     * calendar reads only.
      */
     public static function today(): Carbon
     {

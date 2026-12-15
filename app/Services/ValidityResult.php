@@ -3,9 +3,8 @@
 namespace App\Services;
 
 /**
- * The validity read (design D6 / spec decision-flow R4): a value object the
- * mapper and the queue badge consume directly — `valid` OR `conflict(reason)`
- * with the pinned 2-case strings from ApprovalValidity.
+ * The result of a validity check: either valid, or a conflict that names the
+ * reason. The mapper and the queue badge read it directly.
  */
 final class ValidityResult
 {

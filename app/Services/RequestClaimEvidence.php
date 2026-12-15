@@ -3,29 +3,21 @@
 namespace App\Services;
 
 /**
- * The typed verdict of ONE replacement request's claim validation (SDD
- * cancelled-slot-reuse — the FULL request-claim geometry/state law, factored
- * out of the original-occurrence planner's active-claim checks so the
- * cancellation paths consume the SAME validation instead of a weaker
- * near-copy).
+ * The result of checking whether one request really holds the cells it claims.
+ * Cancellation paths use it instead of a weaker copy of the same rules.
  *
- * SELECT-only — it never locks and never writes. It answers:
+ * Read-only. It answers three things:
  *
- *   · is the claim's geometry coherent at all — the junction run (one
- *     semester/week/day/room, contiguous 30-minute cells opened by the
- *     request's own anchor in the request's semester, every member present)
- *     or the documented junction-less anchor/span fallback (a real
- *     non-midnight-wrapping run in the request's semester)?
- *   · which cells the claim PROVES right now: every cell's status matching
- *     the request's claim state (pending → `pending`, approved → `occupied`).
- *     A stale or contradicting state is a refusal, never proof — stricter
- *     than the occurrence-planner's duplicate tolerance, because a release
- *     must never free a cell the claim no longer holds;
- *   · which rows the claim's own receipt may touch (`$landingSlotIds`) — the
- *     lock-union set a mutating caller must already hold before it
- *     re-derives anything, junction ids or the anchor plus every row at the
- *     mapped span's coordinates (the seeded grid keeps duplicate `available`
- *     rows on the same coordinates; they are part of the union, never proof).
+ *  - whether the claim's shape is coherent: linked cells in one semester, week,
+ *    day, and room, contiguous, opened by the request's anchor, or the fallback
+ *    anchor plus stored width placed inside the semester;
+ *  - which cells the claim proves now, meaning their state matches the request:
+ *    pending for a pending request, occupied for an approved one. A stale or
+ *    contradicting cell is a refusal, because a release must never free a cell the
+ *    request no longer holds;
+ *  - which rows a lock must cover before re-deriving anything: the linked IDs, or
+ *    the anchor plus every row at the mapped coordinates. Duplicate available rows
+ *    on those coordinates join the lock set but never prove the claim.
  */
 final class RequestClaimEvidence
 {

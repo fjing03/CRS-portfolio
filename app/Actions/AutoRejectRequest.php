@@ -62,10 +62,9 @@ final class AutoRejectRequest
             $mapper = app(ReplacementRequestMapper::class);
             $span = $mapper->span($locked);
 
-            /* 2026-11-11 (SDD cancel-whole-day, T1): the release lives in ONE
-               action now. Auto-reject keeps its NON-STRICT policy — a drifted slot
-               is skipped, no flip and no false audit row — and its own audit
-               wording (user = the proposer, `auto: true`). */
+            /* The release lives in one action now. Auto-reject stays non-strict: a
+               drifted slot is skipped with no flip and no audit row. The audit
+               wording stays here, with the proposer as the user and `auto: true`. */
             $freed = (new ReleaseRequestSlots)($locked, false, function (TimeSlot $slot) use ($locked): void {
                 AuditLog::create([
                     'user_id' => (int) $locked->proposer_id,

@@ -61,7 +61,7 @@ class ReplacementRequest extends Model
         return $this->belongsTo(TimeSlot::class, 'replacement_time_slot_id');
     }
 
-    /** Full-block reservation (SDD full-block-reservation): the slot rows of this request's LIVE reservation. */
+    /** The slot rows of this request's live reservation. */
     /** @return HasMany<ReplacementRequestSlot, $this> */
     public function requestSlots(): HasMany
     {

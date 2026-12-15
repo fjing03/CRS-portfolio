@@ -3,21 +3,14 @@
 namespace App\Services;
 
 /**
- * The snapshot verification gate of the cleanup facility (SDD
- * cancelled-slot-reuse, design D9, spec S27) — filesystem-only, no shell,
- * no external backup commands from code.
+ * Check the operator's snapshot manifest against the files it names: the hash of
+ * the dump, the hash of the captured restore listing, and the manifest's database
+ * against the connected one. Filesystem only, with no shell commands from code.
  *
- * It verifies the operator's manifest against the files it names:
- * the dump's SHA-256, the captured `pg_restore --list` receipt's SHA-256,
- * and the manifest's target database against the live `current_database()`.
- *
- * WHAT IT CANNOT VERIFY: that the receipt was genuinely produced by
- * `pg_restore --list` FROM this dump. That provenance is the documented
- * OPERATOR gate — the runbook's recorded checklist (operator runs
- * `pg_dump -Fc` + `pg_restore --list` themselves, hashes both, writes the
- * manifest). Hash equality proves the files are the ones the manifest
- * describes; it must never be presented as proof the dump is restorable.
- * The command prints that boundary on every apply.
+ * It cannot prove that the listing really came from this dump. That provenance is
+ * the operator's job: they run the dump and the listing, hash both, and write the
+ * manifest. Matching hashes only prove the files are the ones described, never
+ * that the dump restores. The command prints that limit on every apply.
  */
 final class CancelledSlotCleanupSnapshotGate
 {

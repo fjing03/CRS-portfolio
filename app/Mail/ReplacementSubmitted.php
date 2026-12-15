@@ -10,9 +10,7 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * FR 4.15 — the Programme Leader(s) are notified when a replacement request
- * is submitted (SDD span-aware-approval-flow, design D8; grill Q7=A: should
- * queue, log mailer in dev — nothing really sends).
+ * Tell Programme Leaders when a replacement request is submitted.
  */
 final class ReplacementSubmitted extends Mailable implements ShouldQueue
 {

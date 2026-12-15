@@ -1,14 +1,13 @@
 {{--
-    THE system-wide footer (SDD ui-footer-global, frozen 2026-11-01).
-    ONE quiet centered strip — identity ① · version ② · owner ③ · demo notice ④
-    · contact ⑤. Absolutely no logic beyond the version constant and the
-    optional `fixed` switch; colors are theme.css tokens only (§10.0).
+    The site footer: one quiet centered strip with the project name, version, owner,
+    demo notice, and contact. No logic beyond the version constant and the optional
+    `fixed` switch, and colours from theme tokens only.
 
-    Wired from the LAYOUTS, never per page (decision 9):
-      layouts/ui-template   → @include('partials.ui-footer')            (in flow)
-      layouts/login-template → @include('partials.ui-footer', ['fixed' => true])
+    Included from the layouts, never from a page:
+      layouts/ui-template    in normal flow
+      layouts/login-template with `fixed` set
 
-    Single-writer law: `$version` is named HERE and nowhere else in the repo.
+    The version is named here and nowhere else.
 --}}
 @php
     $version = 'v1.0';

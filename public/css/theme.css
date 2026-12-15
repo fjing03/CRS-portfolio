@@ -430,17 +430,12 @@ body {
     flex-wrap: wrap; /* two toggles + the type dropdown wrap on narrow panels */
     gap: 6px 14px;
 }
-/* notif-type-select (2026-11-02, user-ordered re-skin, SDD-waived w/ user
-   approval): a brand-new compact skin for the panel's type dropdown copied
-   from .week-select's visual DNA (theme.css ~1714). The old
-   .notif-filters .filter-select context rule (12px, min-height: 44px) is
-   DELETED as dead — the element no longer carries .filter-select; nothing
-   else inside .notif-filters used it (confirmed by grep). The height drops
-   44px -> 36px: the user's explicit compactness instruction for THIS ONE
-   control only (a dated waiver of the 44px touch-target convention; floor
-   32px, never above 36). The only verbatim hex copies are the two
-   already-sanctioned .week-select exceptions: the SVG chevron strokes and
-   the focus glow — no new hex introduced. */
+/* notif-type-select: a compact skin for the panel's type dropdown, copied from
+   the week select's look. The old context rule is gone because the element no longer
+   carries that class. The height drops from 44px to 36px, a deliberate exception to
+   the touch-target floor for this one control, with a 32px minimum. The only literal
+   colours are the two already allowed on the week select: the chevron strokes and the
+   focus glow. */
 .notif-type-select {
     font-family: inherit;
     font-size: 13px;
@@ -1427,14 +1422,10 @@ html.dark .filter-select {
 }
 
 /* ───── Badge Base ───── */
-/* ── ONE pill language (SDD cards-and-badges-responsive, task 11, 2026-11-17).
-      Geometry, spacing and type only — no colour, background or border-colour is
-      declared here, so the palette below is untouched. Ported from the three
-      prototypes' `<style id="badge-polish">` sketch; the `.detail-facts` rules in
-      that sketch are STALE and belong to task 10, so they are deliberately not
-      carried over. Live before this: `display: inline-block` with no min-height and
-      no line-height, which is why a filled badge and an outlined one stood at
-      different heights and their text sat off-centre. ── */
+/* ── ONE pill language.
+      Geometry, spacing, and type only, with no colour declared here, so the palette is
+      untouched. Before this, filled and outlined badges sat at different heights
+      because neither set a minimum height or a line height. ── */
 .badge {
     display: inline-flex;
     align-items: center;
@@ -2737,15 +2728,8 @@ html.light .summary-section--flip .card-total .summary-card-front .summary-label
     transform: scale(0.97);
 }
 
-/* SDD cohort-venue-replace-now (user ask 2026-10-25: "why didn't it reuse
-   the UI design Replace Now button of page my timetable?"): the styles
-   PROMOTED here from my-timetable's page-local <style> block (the
-   verbatim rule set — the same tokens `--color-error-container`/
-   `--color-on-error-container`/`--radius-md`/`--transition`) so the THREE
-   Replace Now buttons (my-timetable / cohort / venue) all render the
-   SAME pill from ONE source. The pages' local duplicate was dropped (the
-   computed-styles parity receipt = the pitch: bg rgba(198,40,40,.35)
-   family, 10px 20px, radius 10px, 14px/500). */
+/* The Replace Now button, shared by the my timetable, cohort, and venue pages so
+   all three render the same pill from one place. The page-local copies are gone. */
 .btn-replace-now {
     padding: 10px 20px;
     border-radius: var(--radius-md);
@@ -2898,11 +2882,11 @@ html.light .summary-section--flip .card-total .summary-card-front .summary-label
     color: var(--color-on-surface);
 }
 
-/* ── The whole-day block (SDD cancel-whole-day, 2026-11-11) ──────────────
-   Sits between the grey Class Information box and the Cancellation Reason
-   section. Tokens only: the outline hairline, --radius-md, the warning and error
-   containers for the two pills. Every class is its own choice; the head tick is
-   select-all and shows the indeterminate half-tick when the list is partial. */
+/* ── The whole-day block.
+   Sits between the class information box and the cancellation reason. Tokens only: a
+   hairline outline, the medium radius, and the warning and error containers for the
+   two pills. The head tick selects all and shows a half tick when the list is partial.
+   ── */
 .cancel-day-scope {
     margin: 0 0 14px;
     padding: 10px 14px 12px;
@@ -3689,10 +3673,9 @@ html.dark .semester-bar select:not(.week-select) {
     color: var(--color-on-tertiary-container);
     border: 3px solid var(--color-tertiary);
 }
-/* ── REPLACE-MENT BLUE on cohort + venue (user 2026-10-19): the approved
-   replacement's block carries the my-timetable page's own
-   .event-replacement hue — the same blue family on every timetable page;
-   the two-axis rule's ownership borders stand: mine = 3px, others = 0.5px. ── */
+/* ── Replacement blue on the cohort and venue pages: an approved replacement uses the
+   same blue as My Timetable. Ownership borders stay as the two-axis rule says: 3px for
+   yours, 0.5px for someone else's. ── */
 .timetable .event-mine-replacement,
 .tt-responsive[data-tt-page="venue"][data-tt-mode="window"] .tt-card.event-mine-replacement {
     background: var(--color-primary-container);
@@ -5460,9 +5443,8 @@ body {
 
 /* ── Promoted to theme.css (request-approval-bugfixes) ── */
 /* ── Danger & Outline Buttons (request-approval, my-request-history) ── */
-/* Primary confirm action inside modals (no template-scoped .btn-book here):
-   filled primary pill, same metrics as .btn-outline/.btn-danger siblings
-   (SDD arrange-intent-session-choice — shared class, one definition). */
+/* The primary confirm action inside dialogs: a filled pill with the same metrics as
+   its outline and danger siblings. */
 .btn-confirm {
     padding: 8px 20px;
     border-radius: var(--radius-md);
@@ -5745,8 +5727,8 @@ textarea:disabled { cursor: not-allowed; }
     transition: background 0.15s;
 }
 .filter-chip-remove:hover { background: var(--color-primary); color: var(--color-on-primary); }
-/* "Clear all" action — neutral pill (SDD status-tooltips-filter-chips).
-   The double class beats .filter-chip's filled background without !important. */
+/* The Clear all action: a neutral pill. The double class beats the filled chip
+   background without an important flag. */
 .filter-chip.filter-chip-clear-all {
     background: transparent;
     border: 1px dashed var(--color-outline-strong);
@@ -6108,11 +6090,8 @@ body.filters-panel-open .filters-btn { position:relative; z-index:1300; }
 .intent-advisory-detail[hidden] { display: none; }
 
 /* ── Data-Tip Tooltip (shared CSS) ──────────────────────────── */
-/* SDD tidy-arrangement-cell-tooltips (2026-10-27): the multi-line tips
-   (the arrangement's conflict header + one block per class) break on the
-   builder's own \n; the global nowrap is untouched — every existing
-   single-line tooltip stays byte-for-byte identical. The compound
-   selector out-weighs the base .data-tip-tooltip's nowrap. */
+/* Multi-line tooltips break on the builder's own newlines, while single-line tooltips
+   stay on one line. The compound selector outweighs the base tooltip's no-wrap. */
 .data-tip-tooltip.data-tip-tooltip--multi {
     white-space: pre-line;
 }
@@ -6169,7 +6148,7 @@ body.filters-panel-open .filters-btn { position:relative; z-index:1300; }
 .class-time.status-completed { color: var(--color-primary); }
 
 /* ── Session countdown (partial: ui-session-countdown) ─────────── */
-/* SDD: wire-session-countdown — tokens only, dark-mode via token switching. */
+/* The session countdown uses tokens only, so dark mode needs no extra rule. */
 .session-countdown {
     position: fixed;
     bottom: 0;
@@ -6248,18 +6227,17 @@ body.filters-panel-open .filters-btn { position:relative; z-index:1300; }
     cursor: pointer;
 }
 
-/* ── Venue Timetable cell states (SDD: venue-timetable-db) ────── */
+/* ── Venue timetable cell states ────── */
 /* §10.0: Your Classes = primary, Pending = tertiary-container,      */
 /* Others' = neutral surface-variant. Applied via statusClassFn.     */
 .vt-cell-yours { background: var(--color-primary) !important; color: var(--color-on-primary) !important; }
 .vt-cell-pending { background: var(--color-tertiary-container) !important; color: var(--color-on-tertiary-container) !important; }
 .vt-cell-others { background: var(--color-surface-variant) !important; color: var(--color-on-surface-variant) !important; }
 
-/* ───── Venue side chips (SDD venue-description-doc-b006-rule, 2026-10-23) ─
-   The capacity + description chips sit right of the venue dropdown (the
-   user's placement: "right side of the venue dd — 靠着它"). Both reuse the
-   .badge pill + the shared data-tip hover system; NEUTRAL surface only
-   (.badge-past family — never a status color). No new colors. */
+/* ───── Venue side chips ─
+   The capacity and description chips sit right of the venue dropdown. Both reuse the
+   badge pill and the shared tooltip, with a neutral surface only, so they never read as
+   a status colour. No new colours. */
 .venue-side-chips {
     display: inline-flex;
     gap: 4px;
@@ -6307,15 +6285,14 @@ body.filters-panel-open .filters-btn { position:relative; z-index:1300; }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   SYSTEM-WIDE FOOTER (SDD ui-footer-global, frozen 2026-11-01)
-   ONE quiet centered strip: identity · version · owner · demo notice ·
-   contact · repo. Tokens only — no hex/rgb anywhere (§10.0). Wired from the
-   layouts (partials/ui-footer.blade.php), never per page.
+   SITE FOOTER
+   One quiet centered strip: identity, version, owner, demo notice, contact, and the
+   repository link. Tokens only, with no literal colours. Included from the layouts
+   rather than each page.
 
-   FULL-BLEED IS COUPLED PER BREAKPOINT to `.app-container`'s x-padding:
-   desktop `padding: 16px 24px` (:866) → −24px each side; ≤768px
-   `padding: 10px 12px` (:1551) → −12px. Without the mirror the strip
-   overhangs 12px/side and is clipped by `body { overflow-x: hidden }` (:156).
+   The full-bleed padding mirrors the container's padding at each breakpoint. Without
+   that mirror the strip overhangs and is clipped by the body's hidden horizontal
+   overflow.
    ───────────────────────────────────────────────────────────────────────── */
 .ui-footer {
     display: flex;
@@ -6448,19 +6425,16 @@ body.filters-panel-open .filters-btn { position:relative; z-index:1300; }
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
-   MY TIMETABLE — RESPONSIVE CHROME (SDD my-timetable-responsive-prompt)
-   Frozen 2026-11-15 · Batch A (the shell). Markup: partials/ui-tt-chrome.
-   State: TimetableResponsive in public/js/ui-common.js.
+   MY TIMETABLE: RESPONSIVE CHROME
+   Markup in `partials/ui-tt-chrome`, state in TimetableResponsive in
+   `ui-common.js`.
 
-   THE SCOPE IS THE WHOLE SAFETY STORY: every rule below is prefixed
-   `.tt-responsive`, so a page that does not opt in (Cohort, Venue, Replacement
-   Arrangement) is byte-identical to today. The only exception in this lane is
-   the unscoped `.badge-cancelled` skin, which sits with the badge base (:1321).
+   The `.tt-responsive` prefix is what keeps this safe: every rule below is scoped to
+   it, so a page that does not opt in renders exactly as before.
 
-   Four bands: ≤767 agenda · 768–1023 two-day window · 1024–1279 three-day
-   window · ≥1280 today's full week, no strip, no Week summary control (R2).
-   The module sets `data-tt-mode` = agenda|window|full on the page root; three
-   rules below key on it. Colours come from theme.css tokens only (§10.0).
+   Four bands: an agenda up to 767, a two-day window from 768 to 1023, a three-day
+   window from 1024 to 1279, and the full week from 1280. The module sets `data-tt-mode`
+   on the page root, and the rules below key on it. Colours come from tokens only.
    ───────────────────────────────────────────────────────────────────────── */
 
 /* ── The mode rules (R2) — the legacy 22-column table never shows under the
@@ -7247,16 +7221,14 @@ body.tt-sheet-open:has(.tt-responsive) {
     }
 }
 
-/* ── The list surfaces' touch floor (SDD cards-and-badges-responsive, task 11).
-      Capability, not width: `any-pointer: coarse`, so a touch laptop or an iPad Pro at
-      any breakpoint qualifies while a mouse-only desktop keeps today's compact
-      geometry (the brief's regression check: Filters 34px, chip 22px, row 35px at
-      1600px). Scoped to `.ui-cards-page`, the class the three list pages' root
-      carries — a bare `button` selector here would move every page in the app.
+/* ── The touch floor on list surfaces.
+      This is about capability, not width: `any-pointer: coarse` catches a touch laptop
+      or a tablet at any width, while a mouse-only desktop keeps the compact geometry.
+      Scoped to `.ui-cards-page`, which the three list pages carry, because a bare
+      button selector would move every page in the app.
 
-      `<option>` values inside the selects are EXEMPT and untouched (user,
-      2026-11-17): they are native OS popup UI that CSS cannot size, so the floor
-      belongs to the `<select>` element, never to its options. ── */
+      Values inside the selects are left alone: they are native popup UI that CSS cannot
+      size, so the floor belongs to the select element. ── */
 @media (any-pointer: coarse) {
     .ui-cards-page .filters-btn,
     .ui-cards-page .filter-chip,
@@ -7720,25 +7692,21 @@ body.tt-sheet-open:has(.tt-responsive) {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   TIMETABLE PRINT v2 — the paper surface (SDD timetable-print-v2, 2026-11-16)
+   TIMETABLE PRINT: the paper surface
 
-   THE REQUIREMENT SET IS THE PROTOTYPE, not this file:
-   `ui-prototype/timetable-print-preview.html`'s DESIGN CONTRACT block (lines 3–205)
-   carries the intent and the numbers in its own comments. This region only PLACES
-   the rules and says where each lives.
+   The requirement set is the prototype's design contract in
+   `ui-prototype/timetable-print-preview.html`, which carries the intent and the
+   numbers. This region only places the rules.
 
-   TWO SURFACES, ONE BUILDER. The screen keeps #timetable byte-for-byte (apart from
-   the venue time joiner); the paper is its own hidden table — `partials/ui-print-sheet`
-   — painted by the SAME buildTimetableGrid() through its `print` flag (design §1).
-   Nothing here restyles the screen grid, and nothing here reuses `.event-block` or
-   `.timetable`, because three suites scan for those page-wide.
+   Two surfaces, one builder. The screen grid is unchanged; the paper is its own hidden
+   table, painted by the same build function through its print flag. Nothing here
+   restyles the screen grid or reuses its block classes, because three suites scan for
+   those page-wide.
 
-   ⚠ THE ONE RULE A FUTURE EDITOR MUST NOT BREAK: the sheet's own structure — sizes,
-   spacing, dense, row/column metrics, the corner/centre/band box — lives OUTSIDE any
-   media query, scoped to `.ui-print-sheet` / `.ui-print-header`. The fit pass
-   measures the sheet in SCREEN media (that is why it is laid out off-viewport rather
-   than hidden); move these rules into `@media print` and the fit silently stops
-   working, with the static fallback masking the reason (design §5.1 / §7.1).
+   The one rule a future editor must not break: the sheet's structure lives outside any
+   media query, scoped to the sheet's own classes. The fit pass measures it in screen
+   media, which is why it is laid out off screen rather than hidden. Moving these rules
+   into a print media query silently stops the fit from working.
    ───────────────────────────────────────────────────────────────────────── */
 
 /* ── The paper palette — declared ONCE, used only by print rules.

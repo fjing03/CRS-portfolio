@@ -1,8 +1,7 @@
-{{-- My Replacements — the merged lecturer page (SDD replacement-merge-one-table).
-     One table, one row per class occurrence; the row's status is the newest
-     request made for it. The toolbar, the pop-up, the confirm overlay and the
-     phone cards are the app's existing pieces (M10), moved here — never a
-     second version. --}}
+{{-- My Replacements: one table with one row per class occurrence, whose status
+     comes from the newest request for it. The toolbar, pop-up, confirm overlay,
+     and phone cards are the app's existing pieces, moved here rather than
+     rebuilt. --}}
 
 @section('title', 'My Replacements — Class Replacement System')
 
@@ -1324,13 +1323,10 @@
             list.push(freshRow);
         }
 
-        /* ─── The just-cancelled highlight (user 2026-11-06) ───
-           After a successful cancel the row pulses in the WARNING tone: it is
-           the SAME mechanic as the Earliest-bookable / Today jumps
-           (flashRowPulse in ui-common.js — one class, reflow restart, 3 × 0.5 s),
-           only the colour differs, so the page speaks one flash language. The
-           phone card gets it too — the table is hidden there. Never scrolls:
-           the user is already looking at the row they acted on. */
+        /* After a successful cancel the row pulses in the warning tone, using the
+           same flash as the other row jumps, so the page speaks one flash
+           language. The phone card pulses too, because the table is hidden there.
+           It never scrolls the page. */
         function flashCancelledRow(requestId) {
             if (!requestId || typeof flashRowPulse !== 'function') return;
             var sel = '[data-request-id="' + requestId + '"]';
