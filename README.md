@@ -102,8 +102,8 @@ These screenshots show the same fictional BMIT1010 request from three perspectiv
 
 ### Windows 11 setup
 
-The [local setup guide](docs/SETUP.md) shows how to install Debian 13 in WSL 2 and run the project. Once the website is running, open it in Edge or Chrome on Windows. The release includes fictional demo data, so no copy of the university database is needed.
+The [setup guide](docs/SETUP.md) installs Debian 13 in WSL 2 and runs the project from there. Once the website is running, open it in Edge or Chrome on Windows. The release includes fictional demo data, so no copy of the university database is needed.
 
-The setup has been verified on Linux. It has not yet been tested on Windows 11 with WSL 2.
+Where this has been run: the install, database and start steps were exercised on Linux. The Windows 11 steps have not been run on a Windows machine. The guide names Debian 13 packages that release does provide (PHP 8.4, Node.js 20.19, Composer 2.8, PostgreSQL 17), but the WSL steps themselves are unverified. If a step fails, stop there and send the command and its message rather than working around it.
 
-Use the demo only on your own machine with the private PostgreSQL instances described in the guide. Do not share the generated `.env` or use another application's database. No GitHub repository has been created for this copy.
+Use the demo only on your own machine with the private PostgreSQL instances described in the guide. Do not share the generated `.env` or use another application's database.

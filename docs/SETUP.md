@@ -2,7 +2,7 @@
 
 Use this guide to run the project on your own computer. The setup creates a private local database with fictional data. You do not need a university database or a public server.
 
-The application was tested on Linux. The Windows 11 steps below use WSL 2, which runs Linux inside Windows. They have not been tested on a Windows 11 device yet.
+The application was tested on Linux. The Windows 11 steps below use WSL 2, which runs Linux inside Windows, and those steps have not been run on a Windows computer. The package versions named here are the ones Debian 13 provides. If a step fails, stop there and report the command and its message instead of adapting the setup.
 
 ## 1. Set up WSL 2 on Windows 11
 
