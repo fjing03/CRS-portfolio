@@ -126,7 +126,7 @@ final class OccurrenceWriteLock
 
         if ($conn->transactionLevel() === 0) {
             throw new LogicException(
-                'OccurrenceWriteLock::lockWithinTransaction() requires an active database transaction (design D4).'
+                'OccurrenceWriteLock::lockWithinTransaction() requires an active database transaction.'
             );
         }
 

@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 if (getenv('CRS_PORTFOLIO_ENABLE_RUNTIME') !== '1') {
-    throw new \RuntimeException('Local portfolio draft: runtime is locked. Do not connect this copy to an existing database.');
+    throw new RuntimeException('Local portfolio draft: runtime is locked. Do not connect this copy to an existing database.');
 }
 
 return Application::configure(basePath: dirname(__DIR__))

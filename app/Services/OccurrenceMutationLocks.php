@@ -52,7 +52,7 @@ final class OccurrenceMutationLocks
     {
         if (DB::transactionLevel() < 1) {
             throw new LogicException(
-                'OccurrenceMutationLocks::lock() requires the caller\'s active transaction (design D4).'
+                'OccurrenceMutationLocks::lock() requires the caller\'s active transaction.'
             );
         }
 
