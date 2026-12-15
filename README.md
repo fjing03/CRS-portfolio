@@ -98,6 +98,12 @@ These screenshots show the same fictional BMIT1010 request from three perspectiv
 2. [Programme Leader: Request Details](docs/screenshots/02-approval-details.png) shows the approved room, date and time.
 3. [Student: Week 9 timetable](docs/screenshots/03-student-timetable.png) shows the resulting Friday replacement in blue.
 
-[Local setup, demo and dedicated test guide](docs/SETUP.md)
+[Install and run the project](docs/SETUP.md) · [Change the demo data](docs/DEMO-DATA.md)
+
+### Windows 11 setup
+
+The [local setup guide](docs/SETUP.md) shows how to install Debian 13 in WSL 2 and run the project. Once the website is running, open it in Edge or Chrome on Windows. The release includes fictional demo data, so no copy of the university database is needed.
+
+The setup has been verified on Linux. It has not yet been tested on Windows 11 with WSL 2.
 
 Use the demo only on your own machine with the private PostgreSQL instances described in the guide. Do not share the generated `.env` or use another application's database. No GitHub repository has been created for this copy.

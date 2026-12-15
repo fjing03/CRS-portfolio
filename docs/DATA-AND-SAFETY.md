@@ -25,7 +25,7 @@ Legacy frozen mock views were replaced with explanatory placeholders. The shared
 
 Laravel bootstrap and the synthetic seeder require an explicit runtime opt-in. The dedicated PHPUnit configuration requires a verified second cluster and a separate test opt-in. Composer hooks that would automatically boot Laravel or migrate a database were removed.
 
-The local setup creates a private `.env` for the isolated `crs_portfolio` database through an owner-only socket. The app connects as `crs_portfolio_app`, a dedicated role without superuser, database creation or role creation privileges. Laravel mail writes to a log. The dedicated PHPUnit suite uses a second, disposable cluster. See the [setup guide](SETUP.md) for both targets.
+The local setup creates a private `.env` for the isolated `crs_portfolio` database through an owner-only socket. The app connects as `crs_portfolio_app`, a dedicated role without superuser, database creation or role creation privileges. Laravel mail writes to a log. The dedicated PHPUnit suite uses a second, disposable cluster. The [setup guide](SETUP.md) covers the local demo. The separate test database is not needed to run the application.
 
 These measures do not make future database writes automatically safe. A separate cluster and its target identity must be verified before any runtime opt-in or test is approved.
 
