@@ -328,6 +328,7 @@
             margin-top: 4px;
             padding-left: 2px;
         }
+        #loginPasswordHint:empty { margin-top: 0; }
         .format-hint.is-invalid {
             padding: 4px 8px;
             border-radius: var(--radius-sm);
@@ -472,7 +473,10 @@
                             <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                         </svg>
                     </span>
-                    <input type="password" id="password" name="password" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="current-password" required oninput="validateLogin()">
+                    <input type="password" id="password" name="password" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
+                           autocomplete="current-password" required minlength="8"
+                           pattern="(?=[\s\S]*\p{Lu})(?=[\s\S]*\p{Ll})(?=[\s\S]*\p{Nd})(?=[\s\S]*[\p{P}\p{S}])[\s\S]{8,}"
+                           aria-describedby="loginPasswordHint" oninput="validateLogin()" onchange="validateLogin()">
                     <button class="toggle-pw" type="button" onclick="togglePassword()" aria-label="Toggle password visibility">
                         <svg id="eye-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -480,6 +484,7 @@
                         </svg>
                     </button>
                 </div>
+                <div class="format-hint" id="loginPasswordHint" aria-live="polite" data-format-error="Use 8 or more characters: uppercase, lowercase, digit and symbol."></div>
             </div>
 
             <button class="login-btn" type="submit" id="loginBtn" disabled>
@@ -500,18 +505,30 @@
     <script>
         const idRegex = new RegExp(@json($idRegex));
         const idInput = document.getElementById('login_id');
+        const passwordInput = document.getElementById('password');
+        const passwordHint = document.getElementById('loginPasswordHint');
         const idHint = document.getElementById('loginIdHint');
         const defaultIdHint = idHint.textContent;
 
         function validateLogin(revealIdError = false) {
             const loginId = idInput.value.trim();
-            const password = document.getElementById('password').value;
             const btn = document.getElementById('loginBtn');
 
             const idValid = idRegex.test(loginId);
-            const pwValid = password.length > 0;
+            const pwValid = passwordInput.validity.valid;
 
             btn.disabled = !(idValid && pwValid);
+
+            const showPasswordError = passwordInput.value !== '' && !pwValid;
+            const passwordMessage = showPasswordError ? passwordHint.dataset.formatError : '';
+            if (passwordHint.textContent !== passwordMessage) {
+                passwordHint.textContent = passwordMessage;
+                if (showPasswordError) {
+                    passwordInput.setAttribute('aria-invalid', 'true');
+                } else {
+                    passwordInput.removeAttribute('aria-invalid');
+                }
+            }
 
             const showIdError = loginId !== '' && !idValid
                 && (revealIdError || idInput.hasAttribute('aria-invalid'));
@@ -528,6 +545,7 @@
         }
 
         idInput.addEventListener('blur', () => validateLogin(true));
+        window.addEventListener('pageshow', () => validateLogin());
 
         document.addEventListener('DOMContentLoaded', function() {
             updateIcon(document.documentElement.classList.contains('dark'));
