@@ -22,7 +22,7 @@ final class SyntheticTimetableTest extends TestCase
 
         $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
         $app->loadEnvironmentFrom('.env.portfolio-suite');
-        $this->traitsUsedByTest = class_uses_recursive(static::class);
+        $this->traitsUsedByTest = class_uses_recursive(self::class);
         $app->make(Kernel::class)->bootstrap();
 
         $config = $app->make('config');
