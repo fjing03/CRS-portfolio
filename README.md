@@ -80,15 +80,17 @@ If TAR UMT staff need the real staff details instead of the made-up names, use t
 
 | Check | Result in this copy |
 |---|---|
-| PHP file syntax | 273 files checked, no errors |
-| Format of the two seed files | Both passed the Pint style check |
+| PHP file syntax | 179 PHP files checked, no errors |
+| Blade templates | 111 templates compiled, no errors |
+| Code format (Pint) | Passed for the whole project |
 | Syntax of the mock-data script | Passed |
 | Search for private data and secrets | No match for the patterns checked. This is not a full security audit. |
 | Local database setup | 33 migrations ran. Six made-up classes and made-up accounts were loaded. |
 | One run through the app | Done in a browser: a lecturer sent a request, the Programme Leader approved it, and the student saw the change. |
 | Project test suite | 2 tests passed (34 checks) on a separate throwaway database |
 | Older test suites | Not run. They need changes to the test data and settings. |
-| Type check | Not run yet |
+| Type check | Passed at level 0, the lightest setting |
+| GitHub checks | Format and project tests run on every push |
 | PHP packages | Installed with scripts and plugins off. The lock file is valid, the platform checks passed, and Composer found no known security alerts. |
 | Front-end build | `npm ci --ignore-scripts` and `npm run build` passed with the updated lock file. npm found no known security alerts. |
 
