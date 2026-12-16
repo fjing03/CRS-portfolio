@@ -9,9 +9,9 @@ This is a final-year project by **Poong Foo Jing**, built alone.
 The system helps a lecturer find a new slot for a cancelled class. It also gets the new slot approved by the Programme Leader, and lets the students see the change.
 
 **Made with:** Laravel 13, Livewire 4, PostgreSQL and Tailwind CSS.
-**Tested with:** PHPUnit and Playwright.
+**Tested with:** PHPUnit in this copy. Playwright was used for browser checks while building the full project.
 
-> **Draft for the portfolio:** this copy uses made-up names and a new sample timetable. The sample data is loaded into its own local database. One local test walkthrough was done in a browser. Pictures and a setup guide are below. It has not been checked for public release yet.
+> **About this copy:** the staff and student names are made up, the timetable is invented, and both live in a local database this copy creates for itself. The guide below runs it on your own computer.
 
 ## Why I built it
 
