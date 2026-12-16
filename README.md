@@ -4,106 +4,110 @@
 
 # TAR UMT Class Replacement System
 
-A solo final-year project by **Poong Foo Jing** that helps lecturers find a suitable replacement class slot, obtain Programme Leader approval and keep students informed.
+This is a final-year project by **Poong Foo Jing**, built alone.
 
-**Laravel 13 · Livewire 4 · PostgreSQL · Tailwind CSS**  
-**Testing:** PHPUnit · Playwright
+The system helps a lecturer find a new slot for a cancelled class. It also gets the new slot approved by the Programme Leader, and lets the students see the change.
 
-> **Portfolio preparation draft:** this copy contains fictional identities and a newly authored synthetic schedule. The fictional data has been loaded into a separate local database. One local browser walkthrough passed. Screenshots and a local setup guide are below. Publication review is still pending.
+**Made with:** Laravel 13, Livewire 4, PostgreSQL and Tailwind CSS.
+**Tested with:** PHPUnit and Playwright.
+
+> **Draft for the portfolio:** this copy uses made-up names and a new sample timetable. The sample data is loaded into its own local database. One local test walkthrough was done in a browser. Pictures and a setup guide are below. It has not been checked for public release yet.
 
 ## Why I built it
 
-A replacement class must fit the lecturer's schedule, every affected cohort and an available room. Checking these separately in spreadsheets creates repeated work and makes simultaneous booking requests difficult to coordinate.
+A replacement class must fit three things at once: the lecturer's timetable, the students' timetable and a free room. Checking these one by one in spreadsheets takes a lot of work. It is also hard when two people send a request at the same time.
 
-I built the system to bring slot finding, reservation and approval into one workflow.
+This system puts all the steps in one place: finding a slot, holding it and getting it approved.
 
-## Technical highlights
+## What the system does
 
-| Feature | Implementation |
+| Feature | How it works, in plain words |
 |---|---|
-| **Multi-cohort slot finder** | Intersects lecturer, cohort and venue availability, then applies capacity, duration, holiday and venue-type checks. |
-| **Double-booking protection** | Optimistic concurrency control uses version checks and database transactions to validate and reserve the full requested span. A losing submission receives conflict feedback. |
-| **Approval workflow** | First-come-first-served request queue, batch decisions, mandatory rejection reasons and an audit trail. |
-| **Access and notifications** | Role checks for students, lecturers and Programme Leaders, time-based request rejection, in-app notifications and database-backed queued email. |
+| **Find a free slot** | It looks at the lecturer, the student groups and the rooms. Then it picks a time that fits everyone. It also checks the room size, the lesson length, public holidays and the room type. |
+| **Stop double booking** | Two people may try to book the same slot at the same time. Only one gets it. The other one is told that the slot has gone. |
+| **Approval by the Programme Leader** | Requests are shown in the order they arrive. The Programme Leader can approve or reject them in groups. A reason must be given to reject a request, and every step is recorded. |
+| **Who sees what, and alerts** | Students, lecturers and Programme Leaders each see only the pages they need. Old requests that are too late are rejected on time. Users get alerts inside the app and by email. |
 
-The interface also supports responsive timetable views, light and dark themes, and printing.
+The screens also fit phones and tablets. There is a light and a dark theme, and pages can be printed.
 
-## A replacement request, end to end
+## How a request works
 
 ```text
 Lecturer                     Programme Leader                 Student
    |                                |                            |
-Find a common slot                  |                            |
+Look for a free slot                |                            |
    |                                |                            |
-Submit -> validate and reserve -> review request                  |
+Send it -> check and hold it -> read the request                 |
                                     |                            |
                               approve or reject                  |
                                     |                            |
-                         record decision and notify -> view update
+                         save the answer and alert -> see the change
 ```
 
-Students have read-only access. Programme Leaders retain lecturer capabilities alongside approval rights.
+Students can only view their timetable. Programme Leaders can do all the things a lecturer can do, and they also approve requests.
 
-## Agile development
+## How I worked
 
-I organised the solo implementation into **three sprints**, delivering the scheduling engine, concurrency protection and approval workflow incrementally. Requirements and tests were refined between iterations as scheduling rules and edge cases were clarified.
+I built the project alone in **three short rounds**. Each round added one part: the slot finder, then the double-booking guard, then the approval step. I changed the rules and tests between rounds when edge cases turned up.
 
-## Explore the code
+## Where the code is
 
-The application separates Livewire page components from request actions and scheduling services.
+The page parts and the main logic are kept in separate files.
 
-| Responsibility | Source |
+| What it does | Where it is |
 |---|---|
-| Common-slot calculation | [MatrixIntersectionEngine](app/Services/MatrixIntersectionEngine.php) |
-| Transactional concurrency validation | [OCCValidator](app/Services/OCCValidator.php) |
-| Submission, decisions and cancellation | [Application actions](app/Actions/) |
+| Find a time that fits everyone | [MatrixIntersectionEngine](app/Services/MatrixIntersectionEngine.php) |
+| Check two bookings at the same time | [OCCValidator](app/Services/OCCValidator.php) |
+| Send, decide and cancel a request | [Application actions](app/Actions/) |
 | Working-day and working-hour rules | [WorkingHours](app/Support/WorkingHours.php) |
-| Page components and payloads | [Livewire components](app/Livewire/) |
-| Database schema | [Migrations](database/migrations/) |
-| Portfolio integration tests | [Synthetic timetable and slot matching](tests/Portfolio/SyntheticTimetableTest.php) |
+| Web pages and their data | [Livewire components](app/Livewire/) |
+| Database tables | [Migrations](database/migrations/) |
+| Project tests | [Synthetic timetable and slot matching](tests/Portfolio/SyntheticTimetableTest.php) |
 
-## Portfolio data
+## The sample data
 
-Staff identities are fictional, contact addresses use the reserved `example.test` domain, and student accounts are generated demo records. The original imported timetable CSVs, operational logs and old screenshot collections are excluded.
+Staff names are made up. Email addresses use `example.test`, which is kept for examples. Student accounts are demo records too. The real timetable files, old logs and old picture sets are not included.
 
-[SyntheticScheduleSeeder](database/seeders/SyntheticScheduleSeeder.php) defines **six invented recurring classes**, including shared cohorts, a practical lab session and a cancellation scenario. Reference course codes, room codes and scheduling policies are retained as technical examples, not records of actual occupancy.
+[SyntheticScheduleSeeder](database/seeders/SyntheticScheduleSeeder.php) sets up **six made-up classes**. They cover classes shared by more than one group, a lab lesson and a cancelled class. Course, room and group codes are kept only as examples. They do not show real class bookings.
 
-A documented demo-only password is included in the seed definitions. It must never be reused for a real account. These accounts only exist in the isolated portfolio database.
+The seed files include a demo-only password. Never use it for a real account. These accounts only exist in the private demo database.
 
-[Data provenance and safety notes](docs/DATA-AND-SAFETY.md)
+If TAR UMT staff need the real staff details instead of the made-up names, use the separate `portfolio-real-staff` folder in the same submission. Its `docs/GUIDE.md` shows the two commands.
 
-## Verification status
+[See the data and safety notes](docs/DATA-AND-SAFETY.md)
 
-| Check | Status in this copy |
+## What has been checked
+
+| Check | Result in this copy |
 |---|---|
-| PHP syntax | 273 files checked; no syntax errors |
-| Portfolio seeder formatting | Both seeders passed Pint checks |
-| Replacement mock-data JavaScript syntax | Passed |
-| Targeted privacy and secret-pattern checks | No matches for the checked patterns; not a full security certification |
-| Isolated database setup | 33 migrations applied; six invented classes and fictional accounts loaded |
-| Application workflow | One local browser walkthrough: lecturer submitted, Programme Leader approved, and student saw the replacement |
-| Dedicated PHPUnit suite | 2 tests passed (34 assertions) on a separate disposable database |
-| Inherited PHPUnit and Playwright suites | Not run; dataset-dependent fixtures and target settings need adaptation |
-| Dependency-aware type analysis | Pending |
-| PHP dependencies | Installed with scripts and plugins disabled; lock file valid, platform checks passed, and Composer reported no known advisories |
-| Frontend build | `npm ci --ignore-scripts` and `npm run build` passed with the updated lock file; npm reported no known advisories |
+| PHP file syntax | 273 files checked, no errors |
+| Format of the two seed files | Both passed the Pint style check |
+| Syntax of the mock-data script | Passed |
+| Search for private data and secrets | No match for the patterns checked. This is not a full security audit. |
+| Local database setup | 33 migrations ran. Six made-up classes and made-up accounts were loaded. |
+| One run through the app | Done in a browser: a lecturer sent a request, the Programme Leader approved it, and the student saw the change. |
+| Project test suite | 2 tests passed (34 checks) on a separate throwaway database |
+| Older test suites | Not run. They need changes to the test data and settings. |
+| Type check | Not run yet |
+| PHP packages | Installed with scripts and plugins off. The lock file is valid, the platform checks passed, and Composer found no known security alerts. |
+| Front-end build | `npm ci --ignore-scripts` and `npm run build` passed with the updated lock file. npm found no known security alerts. |
 
-No passing-suite, response-time or workload-saving figure is claimed for this portfolio copy.
+This portfolio copy does not claim a passed full test suite, a response time figure or a time saved figure.
 
-## Screenshots and local setup
+## Pictures and local setup
 
-These screenshots show the same fictional BMIT1010 request from three perspectives. They were captured from the isolated portfolio instance, not reused from the original project.
+These three pictures show the same made-up BMIT1010 request from three points of view. They were taken from the private demo copy, not reused from the old project.
 
-1. [Lecturer: My Replacements](docs/screenshots/01-lecturer-request.png) shows the approved request next to a separate cancelled class that still needs arranging.
-2. [Programme Leader: Request Details](docs/screenshots/02-approval-details.png) shows the approved room, date and time.
-3. [Student: Week 9 timetable](docs/screenshots/03-student-timetable.png) shows the resulting Friday replacement in blue.
+1. [Lecturer: My Replacements](docs/screenshots/01-lecturer-request.png) shows the approved request, next to a separate cancelled class that still needs a new slot.
+2. [Programme Leader: Request Details](docs/screenshots/02-approval-details.png) shows the room, date and time that were approved.
+3. [Student: Week 9 timetable](docs/screenshots/03-student-timetable.png) shows the new Friday class in blue.
 
-[Install and run the project](docs/SETUP.md) · [Change the demo data](docs/DEMO-DATA.md)
+[How to set it up and run it](docs/SETUP.md) · [How to change the demo data](docs/DEMO-DATA.md)
 
-### Windows 11 setup
+### Set-up on Windows 11
 
-The [setup guide](docs/SETUP.md) installs Debian 13 in WSL 2 and runs the project from there. Once the website is running, open it in Edge or Chrome on Windows. The release includes fictional demo data, so no copy of the university database is needed.
+The [setup guide](docs/SETUP.md) installs Debian 13 inside WSL 2 and runs the project from there. WSL 2 is a small Linux space that runs inside Windows. When the website is running, open it in Edge or Chrome on Windows. The demo data is made up, so you do not need the university database.
 
-Where this has been run: the install, database and start steps were exercised on Linux. The Windows 11 steps have not been run on a Windows machine. The guide names Debian 13 packages that release does provide (PHP 8.4, Node.js 20.19, Composer 2.8, PostgreSQL 17), but the WSL steps themselves are unverified. If a step fails, stop there and send the command and its message rather than working around it.
+Where it has been run: the install, database and start steps were run on Linux. The Windows 11 steps have not been run on a Windows computer yet. The guide lists the Debian 13 software versions (PHP 8.4, Node.js 20.19, Composer 2.8 and PostgreSQL 17), but the WSL steps themselves are untested. If a step fails, stop there and send the command and its message. Do not try to work around it.
 
-Use the demo only on your own machine with the private PostgreSQL instances described in the guide. Do not share the generated `.env` or use another application's database.
+Use this demo only on your own computer, with the private PostgreSQL set-up described in the guide. Do not share the generated `.env` file, and do not connect this copy to another app's database.

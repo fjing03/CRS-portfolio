@@ -1,22 +1,26 @@
 # Install and run the Class Replacement System
 
-Use this guide to run the project on your own computer. The setup creates a private local database with fictional data. You do not need a university database or a public server.
+This guide shows how to run the project on your own computer. The setup builds a private local database with made-up data. You do not need a university database or an internet server.
 
-The application was tested on Linux. The Windows 11 steps below use WSL 2, which runs Linux inside Windows, and those steps have not been run on a Windows computer. The package versions named here are the ones Debian 13 provides. If a step fails, stop there and report the command and its message instead of adapting the setup.
+The app was tested on Linux. The Windows 11 steps below use WSL 2. WSL 2 runs a small Linux space inside Windows. These Windows steps have not been run on a Windows computer yet. The software versions listed here are the ones Debian 13 gives you. If a step fails, stop there and tell me the command and the message. Do not change the setup to work around it.
 
 ## 1. Set up WSL 2 on Windows 11
 
-If you are already on Linux, skip to step 2. On Windows, open **PowerShell as administrator** and run:
+If you already use Linux, skip to step 2. On Windows, open **PowerShell as administrator** and run:
 
 ```powershell
 wsl --install -d Debian
 ```
 
-Restart Windows if prompted. Open **Debian** from the Start menu and create a Linux user when asked. Use a simple name such as `crsuser`. Run `wsl --list --verbose` in PowerShell to confirm that Debian is using **version 2**. If it shows version 1, run `wsl --set-version Debian 2`. See [Microsoft's WSL installation guide](https://learn.microsoft.com/en-us/windows/wsl/install) if WSL is not available.
+Restart Windows if you are asked to. Open **Debian** from the Start menu. Make a Linux user name when asked. A simple name like `crsuser` is fine. To check the version, run `wsl --list --verbose` in PowerShell. Debian should show **version 2**. If it shows version 1, run `wsl --set-version Debian 2`.
+
+If WSL is not on your computer, see [Microsoft's WSL guide](https://learn.microsoft.com/en-us/windows/wsl/install).
 
 ## 2. Install the required software
 
-Run the remaining commands in the **Debian terminal**, not PowerShell. Run `cat /etc/os-release` to check that Debian shows `VERSION_ID="13"`. On Debian 13, install the tools with:
+Run the rest of the commands in the **Debian terminal**, not in PowerShell. A terminal is the black text window where you type commands.
+
+First, check your system. Run `cat /etc/os-release` and look for `VERSION_ID="13"`. Then, on Debian 13, run:
 
 ```sh
 sudo apt update
@@ -24,9 +28,9 @@ sudo apt install composer nodejs npm php-cli php-curl php-mbstring php-pgsql php
 export PATH="/usr/lib/postgresql/17/bin:$PATH"
 ```
 
-Run the `export` line again in any new terminal that will start or stop the database. On another Linux distribution, install the same tools using its package manager and add its PostgreSQL tools to `PATH` if needed.
+Run the `export` line again in every new terminal that will start or stop the database. If you use another Linux system, install the same tools with its package manager. Add its PostgreSQL tools to `PATH` if needed.
 
-Check the installed versions before continuing:
+Check the versions before you go on:
 
 ```sh
 php -v
@@ -36,13 +40,13 @@ npm -v
 pg_ctl --version
 ```
 
-This copy needs **PHP 8.4.1 or later within PHP 8.4 or 8.5**, with PostgreSQL support. It also needs **Node.js 20.19 or later in the 20.x series, or 22.12 or later**. Debian 13 provides compatible packages. The default PHP 8.3 from Ubuntu 24.04 is not enough for this release.
+This copy needs **PHP 8.4.1 or newer, but still PHP 8.4 or 8.5**, with PostgreSQL support. It also needs **Node.js 20.19 or newer in the 20.x series, or 22.12 or newer**. Debian 13 has the right packages. The default PHP 8.3 from Ubuntu 24.04 is too old for this release.
 
 ## 3. Set up the project and database
 
-Copy or extract `CRS-portfolio-release` into your Linux home folder. On Windows, you can open `\\wsl.localhost\Debian\home` in File Explorer to find that folder. Keep the project in Linux rather than running it from a Windows drive.
+Copy or unpack the `CRS-portfolio-release` folder into your Linux home folder. On Windows, you can open `\\wsl.localhost\Debian\home` in File Explorer to find that folder. Keep the project in Linux. Do not run it from a Windows drive.
 
-In the Linux terminal, go to the folder that contains `artisan`, then run:
+In the Linux terminal, go to the folder that holds `artisan`, then run:
 
 ```sh
 cd ~/CRS-portfolio-release
@@ -52,7 +56,7 @@ npm run build
 bash scripts/setup-local-postgres.sh demo
 ```
 
-Run the last command **once**. It creates and starts a private PostgreSQL database, loads the fictional data, and writes the local settings to `.env`. The script stops if a database or `.env` already exists for this setup. Do not copy someone else's `.env` or connect this copy to another application's database.
+Run the last command **once**. It creates and starts a private PostgreSQL database, loads the made-up data, and writes your local settings to `.env`. The script stops if this setup already has a database or a `.env` file. Do not copy someone else's `.env`. Do not point this copy at another app's database.
 
 ## 4. Start and open the website
 
@@ -66,39 +70,39 @@ From the project folder, run:
 )
 ```
 
-Leave the terminal open. On Windows, open the site in Edge or Chrome:
+Leave this terminal open. On Windows, open the site in Edge or Chrome:
 
 - [Staff Login](http://127.0.0.1:18080/login/staff). Use `9011` for the demo lecturer or `9001` for the demo Programme Leader.
 - [Student Login](http://127.0.0.1:18080/login/student). Use `99DFT0001` for the demo student.
 
-The shared demo-only password is `DEFAULT_PASSWORD` in [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
+All demo accounts use the same demo-only password. It is stored as `DEFAULT_PASSWORD` in [DatabaseSeeder.php](../database/seeders/DatabaseSeeder.php).
 
 ## 5. Set up email (optional)
 
-By default, `MAIL_MAILER=log` in `.env` keeps emails on your computer. The worker writes them to `storage/logs/laravel.log`. No email account is needed for this setting.
+By default, `.env` has `MAIL_MAILER=log`. With this setting, emails stay on your computer. The email worker writes them to `storage/logs/laravel.log`. You do not need an email account for this.
 
-For real inbox delivery, use an approved outgoing mail service that only allows delivery to your own test inbox. An approval can also produce notices for the fictional student accounts, so keep log mode if your mail service cannot restrict recipients.
+To send emails to a real inbox, use a mail service that only sends to your own test inbox. An approval can also send notices to the made-up student accounts. So keep log mode if your mail service cannot limit who gets the mail.
 
-1. In your local `.env`, set `MAIL_MAILER=smtp`. Enter `MAIL_HOST`, `MAIL_PORT`, and `MAIL_FROM_ADDRESS` as supplied by the mail service. Set `MAIL_SCHEME`, `MAIL_USERNAME`, and `MAIL_PASSWORD` if the service requires them.
-2. For a lecturer's approval email, set the demo lecturer's **Email** to your test inbox in **Settings → Profile** before the email is created. Keep `.env` and its mail credentials private.
-3. Restart the local website after editing `.env`. In a second Linux terminal, from the project folder, run this command whenever there are emails waiting:
+1. In your local `.env`, set `MAIL_MAILER=smtp`. Fill in `MAIL_HOST`, `MAIL_PORT` and `MAIL_FROM_ADDRESS` from your mail service. Set `MAIL_SCHEME`, `MAIL_USERNAME` and `MAIL_PASSWORD` if the service asks for them.
+2. To get a lecturer's approval email, open **Settings → Profile** as the demo lecturer. Change **Email** to your test inbox before the email is made. Keep `.env` and its mail details private.
+3. Restart the local website after you change `.env`. When emails are waiting, run this in a second Linux terminal, from the project folder:
 
    ```sh
    env -i PATH="$PATH" HOME="$HOME" CRS_PORTFOLIO_ENABLE_RUNTIME=1 \
      php artisan queue:work --stop-when-empty
    ```
 
-The worker also works in log mode. It stops after processing the waiting messages. Class cancellation emails stay in the log even if real delivery is enabled.
+The worker also works in log mode. It stops when the waiting messages are done. Class cancellation emails stay in the log even if real email is on.
 
 ## 6. Stop or start again later
 
-Press **Ctrl+C** in the website terminal to stop the website. To stop the local database as well, run:
+Press **Ctrl+C** in the website terminal to stop the website. To stop the local database too, run:
 
 ```sh
 pg_ctl -D "$HOME/.local/state/crs-portfolio-pg/data" -m fast -w stop
 ```
 
-To start it again later, run the command below if the database is not already running, then follow step 4 to start the website. Do not run the setup script again.
+To start it again later, run the command below if the database is not running. Then do step 4 again to start the website. Do not run the setup script again.
 
 ```sh
 pg_ctl -D "$HOME/.local/state/crs-portfolio-pg/data" \

@@ -1,36 +1,36 @@
 # Data and safety notes
 
-## Included
+## What is included
 
-Application source, migrations, anonymised test source, dependency manifests, theme assets and fictional seed definitions. Course/room/cohort reference codes and scheduling policies are retained as technical examples.
+The app source code, database steps, test source files, dependency lists, theme files and the made-up seed data. Course, room and group codes and scheduling rules are kept as examples only.
 
-Staff are labelled Demo Lecturer 01 to Demo Lecturer 14 and use synthetic IDs 9001 to 9014. Contact addresses use the reserved `example.test` domain. Student IDs are generated from fictional intake prefixes 99, 98 and 97; their names are demo labels or `Student <synthetic ID>`. No original student roster is copied.
+Staff are called Demo Lecturer 01 to Demo Lecturer 14. Their IDs are 9001 to 9014. Email addresses use `example.test`, a domain kept for examples. Student IDs are made up from the numbers 99, 98 and 97. Their names are demo labels or `Student <made-up ID>`. No real student list is copied.
 
-Cohort sizes are synthetic: the two DFT cohorts hold 20 students each; the other 12 cohorts hold 12 each. These values make a 40-student shared class too large for a 35-seat tutorial room. Smaller practical and shared classes fit their intended venues.
+Class sizes are made up too. The two DFT groups hold 20 students each. The other 12 groups hold 12 each. So a shared class of 40 students is too big for a 35-seat tutorial room. Smaller practical and shared classes fit their rooms.
 
-The synthetic schedule consists of six newly authored recurring sessions. It was not produced by shuffling or relabelling the original CSV rows. The 14-week semester is anchored at seed time so the current campus week is Week 2. The Week 3 cancellation leaves its original cells free. Closures are fictional dates relative to the semester; tests can freeze the campus clock for repeatability.
+The sample timetable has six new made-up classes that repeat each week. It was written from scratch, not made by shuffling the old timetable rows. The 14-week semester is set when the data is loaded, so the current campus week is Week 2. The Week 3 cancellation leaves its old slots free. The closure dates are made up and tied to the semester. Tests can freeze the campus clock so they give the same result every time.
 
-## Excluded
+## What is not included
 
-- Git history, remotes, environment files and credentials from the working application.
-- Original schedule CSVs, data exports, database dumps and the real-data importer.
-- Original operational documentation, private handovers, prompts, session logs and issue screenshots.
-- Database administration entry point (`public/adminer.php`).
-- Existing dependencies, runtime caches, sessions, logs and browser authentication files.
-- Uncommitted source changes belonging to other work.
+- The old git history, remotes, settings files and passwords of the working app.
+- The old timetable files, data exports, database dumps and the real-data loader.
+- The old working notes, private handovers, prompts, session logs and problem screenshots.
+- The database admin page (`public/adminer.php`).
+- Existing packages, cache files, sessions, logs and browser login files.
+- Uncommitted code changes from other work.
 
-Legacy frozen mock views were replaced with explanatory placeholders. The shared mock-data script contains a small registry shell rather than the original weekly timetable. One live browser walkthrough was checked against the fictional data.
+The old fake pages were replaced with short note pages. The shared fake-data script now holds only a small list, not the old weekly timetable. One live walkthrough was checked in a browser with the made-up data.
 
-## Deliberate preparation safeguards
+## Safety steps taken on purpose
 
-Laravel bootstrap and the synthetic seeder require an explicit runtime opt-in. The dedicated PHPUnit configuration requires a verified second cluster and a separate test opt-in. Composer hooks that would automatically boot Laravel or migrate a database were removed.
+Laravel startup and the made-up data seeder need an explicit switch to run. The project test setup needs a checked second database and a separate test switch. Composer hooks that would start Laravel or change a database by themselves were removed.
 
-The local setup creates a private `.env` for the isolated `crs_portfolio` database through an owner-only socket. The app connects as `crs_portfolio_app`, a dedicated role without superuser, database creation or role creation privileges. Laravel mail writes to a log. The dedicated PHPUnit suite uses a second, disposable cluster. The [setup guide](SETUP.md) covers the local demo. The separate test database is not needed to run the application.
+The local setup makes a private `.env` file for the separate `crs_portfolio` database through an owner-only socket. The app connects as `crs_portfolio_app`. This is a dedicated login with no superuser, database creation or role creation rights. Laravel writes mail to a log file. The project test suite uses a second, throwaway database. The [setup guide](SETUP.md) covers the local demo. You do not need the second test database to run the app.
 
-These measures do not make future database writes automatically safe. A separate cluster and its target identity must be verified before any runtime opt-in or test is approved.
+These steps do not make every future database change safe by themselves. Check the second database and its target account before you allow any run or test.
 
-## Outstanding review
+## Still to review
 
-Only the dedicated portfolio tests are selected for the release; no pass result is claimed for the inherited suites. The original photo, quote and logo assets have been removed. Text-pattern checks cannot certify every possible personal-data format or clear the project's code licensing.
+Only the project's own tests are selected for this release. No pass result is claimed for the older test suites. The original photo, quote and logo files were removed. Text searches cannot find every possible kind of personal data, and they cannot settle the code licence.
 
-The existing public repository and its history have not been modified. Creating this folder does not remove information already published there.
+The old public repository and its history were not changed. Creating this folder does not remove what is already public there.
